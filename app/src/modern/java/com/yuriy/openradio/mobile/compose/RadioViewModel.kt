@@ -438,8 +438,9 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
             val failed = list.isEmpty() &&
                     (result == null || result.resultCode != androidx.media3.session.LibraryResult.RESULT_SUCCESS)
             searchItems = list
-            // A short first page means the catalog has no more: no need to ask for the next one.
-            searchEnd = list.size < DependencyRegistryCommon.PAGE_SIZE
+            // A short first page means the catalog has no more: no need to ask for the next one. The service
+            // merges duplicates away, so a full catalog page can come back smaller: leave a wide margin.
+            searchEnd = list.size < DependencyRegistryCommon.PAGE_SIZE / 2
             searchCutOff = failed && com.yuriy.openradio.shared.model.net.CatalogStatus.cutOffSince(startedAt)
             searchMirrorDate = mirrorDateSince(startedAt)
             searchPhase = when {

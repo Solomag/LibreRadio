@@ -147,7 +147,9 @@ fun LibraryScreen(vm: RadioViewModel, state: LazyListState, onAddStation: () -> 
                 IconButton(onClick = { vm.reordering = vm.reordering.not() }) {
                     Icon(
                         if (vm.reordering) Icons.Rounded.Check else Icons.Rounded.SwapVert,
-                        contentDescription = stringResource(R.string.compose_reorder)
+                        contentDescription = stringResource(
+                            if (vm.reordering) R.string.settings_ok else R.string.compose_reorder
+                        )
                     )
                 }
             }
@@ -294,6 +296,13 @@ private fun LibrarySwitch(selected: LibraryTab, onSelect: (LibraryTab) -> Unit, 
     // With a large system font the three parts no longer fit one line each: the switch scrolls then,
     // instead of breaking words.
     val large = LocalDensity.current.fontScale > 1.15f
+    val scroll = rememberScrollState()
+    // The selected tab must be in view when the switch scrolls.
+    LaunchedEffect(selected, large, scroll.maxValue) {
+        if (large) {
+            scroll.scrollTo(scroll.maxValue * selected.ordinal / (LibraryTab.entries.size - 1))
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -302,7 +311,7 @@ private fun LibrarySwitch(selected: LibraryTab, onSelect: (LibraryTab) -> Unit, 
             .clip(shape)
             .border(BorderStroke(1.dp, scheme.outlineVariant), shape)
             .selectableGroup()
-            .then(if (large) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .then(if (large) Modifier.horizontalScroll(scroll) else Modifier)
     ) {
         for (tab in LibraryTab.entries) {
             val on = tab == selected
