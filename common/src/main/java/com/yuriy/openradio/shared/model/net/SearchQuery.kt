@@ -19,31 +19,57 @@ package com.yuriy.openradio.shared.model.net
 import java.util.Locale
 
 /**
- * Search text with an optional country scope ("search among the stations of this country").
- * The scope travels inside the plain query string, the only search parameter of the media session.
+ * Search text with optional limits: a country, a genre (tag) and a page offset. All of them travel inside
+ * the plain query string, the only search parameter of the media session, so every combination is its own
+ * cache key of the service and the catalog applies the limits itself (over the whole result, every page).
  */
-data class SearchQuery(val text: String, val countryCode: String?) {
+data class SearchQuery(
+    val text: String,
+    val countryCode: String? = null,
+    val genre: String? = null,
+    val offset: Int = 0
+) {
 
     fun encode(): String {
-        val code = countryCode ?: return text
-        return "$PREFIX${code.uppercase(Locale.ROOT)}$SEPARATOR$text"
+        if (countryCode == null && genre == null && offset == 0) {
+            return text
+        }
+        val sb = StringBuilder(MARK)
+        countryCode?.let { sb.append(KEY_COUNTRY).append(it.uppercase(Locale.ROOT)).append(MARK) }
+        genre?.let { sb.append(KEY_GENRE).append(it.replace(MARK, " ")).append(MARK) }
+        if (offset > 0) {
+            sb.append(KEY_OFFSET).append(offset).append(MARK)
+        }
+        return sb.append(MARK).append(text).toString()
     }
 
     companion object {
 
-        private const val PREFIX = "\u0001country:"
-        private const val SEPARATOR = "\u0001"
+        private const val MARK = "\u0001"
+        private const val KEY_COUNTRY = "country:"
+        private const val KEY_GENRE = "genre:"
+        private const val KEY_OFFSET = "offset:"
 
         fun decode(value: String): SearchQuery {
-            if (value.startsWith(PREFIX).not()) {
-                return SearchQuery(value, null)
+            if (value.startsWith(MARK).not()) {
+                return SearchQuery(value)
             }
-            val rest = value.substring(PREFIX.length)
-            val end = rest.indexOf(SEPARATOR)
-            if (end <= 0) {
-                return SearchQuery(value, null)
+            // MARK key:value MARK key:value MARK MARK text
+            val end = value.indexOf(MARK + MARK)
+            if (end < 0) {
+                return SearchQuery(value)
             }
-            return SearchQuery(rest.substring(end + SEPARATOR.length), rest.substring(0, end))
+            var country: String? = null
+            var genre: String? = null
+            var offset = 0
+            for (part in value.substring(MARK.length, end).split(MARK)) {
+                when {
+                    part.startsWith(KEY_COUNTRY) -> country = part.substring(KEY_COUNTRY.length).ifEmpty { null }
+                    part.startsWith(KEY_GENRE) -> genre = part.substring(KEY_GENRE.length).ifEmpty { null }
+                    part.startsWith(KEY_OFFSET) -> offset = part.substring(KEY_OFFSET.length).toIntOrNull() ?: 0
+                }
+            }
+            return SearchQuery(value.substring(end + 2 * MARK.length), country, genre, offset)
         }
     }
 }

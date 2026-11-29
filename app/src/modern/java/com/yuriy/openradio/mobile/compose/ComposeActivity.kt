@@ -69,11 +69,7 @@ class ComposeActivity : AppCompatActivity(), SettingsHost, UpdateManager.Present
     private val mLocationMessenger = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
             if (msg.what == LocationService.MSG_ID_ON_LOCATION) {
-                val previous = mLocationStorage.getCountryCode()
                 mLocationStorage.setCountryCode(LocationService.getCountryCode(msg))
-                if (previous != mLocationStorage.getCountryCode() && mViewModel.isRoot) {
-                    mViewModel.refresh()
-                }
             }
         }
     })
@@ -125,7 +121,6 @@ class ComposeActivity : AppCompatActivity(), SettingsHost, UpdateManager.Present
     private fun onMenuAction(action: MenuAction) {
         when (action) {
             MenuAction.UPDATES -> UpdateManager.check(this, manual = true)
-            MenuAction.CLOSE -> closeApp()
             // Settings and About are pages of RadioApp.
             else -> Unit
         }
@@ -166,7 +161,6 @@ class ComposeActivity : AppCompatActivity(), SettingsHost, UpdateManager.Present
         } else {
             mLocationStorage.setCountryCode(code)
         }
-        mViewModel.refreshRoot()
     }
 
     @Deprecated("Deprecated in Java")
@@ -186,13 +180,5 @@ class ComposeActivity : AppCompatActivity(), SettingsHost, UpdateManager.Present
 
     private fun toast(resId: Int) {
         Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
-    }
-
-    /**
-     * "Close": stop playback and the service, then leave.
-     */
-    private fun closeApp() {
-        mViewModel.stopService()
-        finish()
     }
 }

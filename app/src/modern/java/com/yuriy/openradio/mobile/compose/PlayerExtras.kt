@@ -201,9 +201,9 @@ fun SleepTimerChips(end: Long?, onEnd: (Long?) -> Unit, showOff: Boolean) {
  * Sleep timer from the player.
  */
 @Composable
-fun SleepTimerDialog(onDismiss: () -> Unit) {
+fun SleepTimerDialog(endState: androidx.compose.runtime.MutableState<Long?>, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var end by rememberSleepTimerEnd()
+    var end by endState
     val endValue = end
     AlertDialog(
         onDismissRequest = onDismiss,

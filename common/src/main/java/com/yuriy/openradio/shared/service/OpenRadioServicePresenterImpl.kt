@@ -198,14 +198,27 @@ class OpenRadioServicePresenterImpl(
     }
 
     override fun getSearchStations(query: String, mediaIdBuilder: MediaIdBuilder): Set<RadioStation> {
-        // Merge results of all search requests (by name and by tag, in every catalog).
-        val catalogs = listOf(kotlin.Pair(mUrlLayer, mModelLayer)) + mExtraCatalogs
-        val sets = catalogs.flatMap { (url, model) ->
-            url.getSearchUrls(query).map { model.getStations(it, mediaIdBuilder) }
+        val scoped = com.yuriy.openradio.shared.model.net.SearchQuery.decode(query)
+        // Merge results of all search requests (by name and by tag, in every catalog). Later pages come from
+        // the main catalog only: the others have no pages and would repeat their answer.
+        val catalogs = if (scoped.offset > 0) {
+            listOf(kotlin.Pair(mUrlLayer, mModelLayer))
+        } else {
+            listOf(kotlin.Pair(mUrlLayer, mModelLayer)) + mExtraCatalogs
         }
+        val genre = scoped.genre
+        val sets = catalogs.mapIndexed { index, (url, model) ->
+            url.getSearchUrls(query).map { uri ->
+                val found = model.getStations(uri, mediaIdBuilder)
+                // The main catalog filters by genre itself; the others are filtered here.
+                if (genre == null || index == 0) found else found.filterTo(LinkedHashSet()) {
+                    it.genre.contains(genre, ignoreCase = true)
+                }
+            }
+        }.flatten()
         val merged = mergeStations(sets.firstOrNull() ?: emptySet(), sets.drop(1))
         // Search within one country: catalogs that can't filter by country are filtered here.
-        val country = com.yuriy.openradio.shared.model.net.SearchQuery.decode(query).countryCode ?: return merged
+        val country = scoped.countryCode ?: return merged
         val countryName = com.yuriy.openradio.shared.service.location.LocationService.COUNTRY_CODE_TO_NAME[country]
         return merged.filterTo(LinkedHashSet()) {
             it.countryCode.equals(country, ignoreCase = true) ||

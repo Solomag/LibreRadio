@@ -871,10 +871,16 @@ private fun countryName(code: String): String {
 
 /**
  * Searchable list of countries. By default the first entry detects the country from the location
- * (null is picked); with [ownFirst] the user's own countries come first instead.
+ * (null is picked); with [ownFirst] the user's own countries come first instead, and [allLabel] adds
+ * a first entry that picks null as "no country".
  */
 @Composable
-internal fun CountryDialog(ownFirst: Boolean = false, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+internal fun CountryDialog(
+    ownFirst: Boolean = false,
+    allLabel: String? = null,
+    onDismiss: () -> Unit,
+    onPick: (String?) -> Unit
+) {
     val context = LocalContext.current
     val all = remember {
         val list = LocationService.getCountriesWithLocation(context).toList()
@@ -912,6 +918,18 @@ internal fun CountryDialog(ownFirst: Boolean = false, onDismiss: () -> Unit, onP
                         .padding(16.dp)
                 )
                 LazyColumn {
+                    // "All countries": clears the choice (null).
+                    if (allLabel != null && ownFirst && query.isBlank()) {
+                        item(key = "all") {
+                            ListItem(
+                                headlineContent = { Text(allLabel) },
+                                colors = ListItemDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ),
+                                modifier = Modifier.clickable { onPick(null) }
+                            )
+                        }
+                    }
                     items(if (ownFirst) shown.filter { it !== all.first() } else shown, key = { it.code }) { country ->
                         val isLocation = ownFirst.not() && country === all.first()
                         val support: (@Composable () -> Unit)? =

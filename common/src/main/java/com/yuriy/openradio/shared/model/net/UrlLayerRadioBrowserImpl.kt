@@ -154,29 +154,43 @@ class UrlLayerRadioBrowserImpl : UrlLayer {
     }
 
     override fun getSearchUrl(query: String): Uri {
-        return makeSearchUrl("name", query)
+        return getSearchUrls(query).first()
     }
 
     /**
      * Search by station name and by tag (genre), most popular first.
-     * Radio Browser treats several filters in one request as AND, so these are separate requests.
+     * Radio Browser treats several filters in one request as AND, so with a genre chosen one request does it
+     * all (name and exact tag and country); without one the name and the tag are separate requests.
      */
     override fun getSearchUrls(query: String): List<Uri> {
         val scoped = SearchQuery.decode(query)
+        val text = scoped.text.trim()
+        val genre = scoped.genre
+        if (genre != null) {
+            return listOf(makeSearchUrl(if (text.isEmpty()) null else "name" to text, scoped, genre))
+        }
+        if (text.isEmpty()) {
+            // A country alone.
+            return listOf(makeSearchUrl(null, scoped, null))
+        }
         return listOf(
-            makeSearchUrl("name", scoped.text, scoped.countryCode),
-            makeSearchUrl("tag", scoped.text, scoped.countryCode)
+            makeSearchUrl("name" to text, scoped, null),
+            makeSearchUrl("tag" to text, scoped, null)
         )
     }
 
-    private fun makeSearchUrl(field: String, query: String, countryCode: String? = null): Uri {
-        val country = if (countryCode.isNullOrEmpty()) "" else "&countrycode=" + Uri.encode(countryCode)
-        return Uri.parse(
-            BASE_URL + "stations/search?" + field + "=" + Uri.encode(query.trim()) + country
-                    + "&hidebroken=true&order=clickcount&reverse=true"
-                    + "&offset=" + 0
-                    + "&limit=" + DependencyRegistryCommon.PAGE_SIZE
-        )
+    private fun makeSearchUrl(field: kotlin.Pair<String, String>?, scoped: SearchQuery, genre: String?): Uri {
+        val sb = StringBuilder(BASE_URL).append("stations/search?hidebroken=true&order=clickcount&reverse=true")
+        field?.let { sb.append('&').append(it.first).append('=').append(Uri.encode(it.second)) }
+        // The exact tag match of the catalog is case sensitive and its tags are lower case.
+        genre?.let {
+            sb.append("&tag=").append(Uri.encode(it.trim().lowercase(java.util.Locale.ROOT))).append("&tagExact=true")
+        }
+        if (!scoped.countryCode.isNullOrEmpty()) {
+            sb.append("&countrycode=").append(Uri.encode(scoped.countryCode))
+        }
+        sb.append("&offset=").append(scoped.offset).append("&limit=").append(DependencyRegistryCommon.PAGE_SIZE)
+        return Uri.parse(sb.toString())
     }
 
     override fun getAllCountries(): Uri {

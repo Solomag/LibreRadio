@@ -50,50 +50,91 @@ import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
 /**
+ * Sections of the library.
+ */
+enum class LibraryTab(val folderId: String) {
+    FAVORITES(MediaId.MEDIA_ID_FAVORITES_LIST),
+    RECENT(MediaId.MEDIA_ID_RECENT_LIST),
+    MINE(MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST)
+}
+
+/**
+ * What the search shows: nothing asked yet, a request in flight, stations, no stations, or a failure.
+ */
+enum class SearchPhase { IDLE, LOADING, RESULTS, EMPTY, ERROR }
+
+/**
  * State holder of the Compose UI. Talks to [OpenRadioService] through a Media3 [MediaBrowser]:
  * browsing the catalog, search, playback and favorites.
  */
 class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
-     * A level of the navigation stack: a catalog folder or a search.
+     * The library list (Favorites, Recent or My stations, see [libraryTab]).
      */
-    data class Folder(val id: String, val title: String, val query: String? = null, val country: String? = null)
-
-    val folders = mutableStateListOf<Folder>()
+    var libraryTab by mutableStateOf(LibraryTab.FAVORITES)
+        private set
     var items by mutableStateOf<List<MediaItem>>(emptyList())
         private set
     var loading by mutableStateOf(true)
         private set
 
-    /**
-     * When the current load started ([android.os.SystemClock.elapsedRealtime]), to show how long it takes.
-     */
-    var loadingSince by mutableStateOf(0L)
+    // region Search state
+
+    var searchText by mutableStateOf("")
         private set
 
     /**
-     * The catalog did not answer for the current folder (shown with a Retry button instead of "empty").
+     * Country code the search is limited to, null for all countries.
      */
-    var loadFailed by mutableStateOf(false)
+    var searchCountry by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Genre (catalog tag) the search is limited to, null for all genres.
+     */
+    var searchGenre by mutableStateOf<String?>(null)
+        private set
+    var searchPhase by mutableStateOf(SearchPhase.IDLE)
+        private set
+    var searchItems by mutableStateOf<List<MediaItem>>(emptyList())
+        private set
+    var searchLoadingMore by mutableStateOf(false)
+        private set
+
+    /**
+     * Number of the current search request (grows with each new query or filter); the screen starts from the
+     * top when it changes. [searchRunApplied] is the number the screen has already reacted to.
+     */
+    var searchRun by mutableStateOf(0)
+        private set
+    var searchRunApplied = 0
+
+    /**
+     * Next-page requests that failed in a row; the list asks again a few times.
+     */
+    var searchMoreFailures by mutableStateOf(0)
+        private set
+
+    /**
+     * The last library load failed: the old list stays, and the screen offers to try again.
+     */
+    var libraryError by mutableStateOf(false)
+        private set
 
     /**
      * The catalog's answer started and was cut: the network cuts connections to its server.
      */
-    var catalogCutOff by mutableStateOf(false)
+    var searchCutOff by mutableStateOf(false)
         private set
 
     /**
      * The catalog did not answer and its copy did (see CatalogMirror): the date of the copy, else null.
      */
-    var mirrorDate by mutableStateOf<String?>(null)
+    var searchMirrorDate by mutableStateOf<String?>(null)
         private set
 
-    /**
-     * Genres sorted by name instead of by number of stations.
-     */
-    var genresByName by mutableStateOf(false)
-        private set
+    // endregion
 
     /**
      * The current station has played since it was started: later buffering is a reload, not connecting.
@@ -214,9 +255,29 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val favoriteOverrides = mutableStateMapOf<String, Boolean>()
 
+    /**
+     * Ids of the stations in Favorites as the service has them (search results do not always tell).
+     */
+    private var favoriteIds by mutableStateOf<Set<String>>(emptySet())
+
     private var browser: MediaBrowser? = null
-    private var page = 0
-    private var endReached = false
+    private var libraryGen = 0
+    private var searchGen = 0
+    private var favoritesGen = 0
+
+    /**
+     * Connecting to the service failed: searches end in the error state instead of waiting for it.
+     */
+    private var connectFailed = false
+
+    /**
+     * Favorite commands sent and not yet done; the answer of a refresh is trusted only when there are none.
+     */
+    private var favoriteCommands = 0
+    private var searchPage = 0
+    private var searchEnd = false
+    private var searchJob: kotlinx.coroutines.Job? = null
+    private var typingJob: kotlinx.coroutines.Job? = null
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -226,7 +287,6 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         loadHistory()
-        genresByName = uiPrefs.getBoolean(KEY_GENRES_BY_NAME, false)
         StationCheck.init(app)
         StationCheck.addListener(checkListener)
         readVolume()
@@ -234,8 +294,6 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
             app, volumeReceiver, android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
             androidx.core.content.ContextCompat.RECEIVER_EXPORTED
         )
-        val title = app.getString(R.string.app_name)
-        folders.add(Folder(MediaId.MEDIA_ID_ROOT, title))
         viewModelScope.launch {
             try {
                 val token = SessionToken(app, ComponentName(app, OpenRadioService::class.java))
@@ -247,75 +305,209 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
                 connected = true
                 resetPlayerVolume()
                 load()
+                refreshFavoriteIds()
+                if (hasSearchCriteria()) {
+                    runSearch()
+                }
             } catch (e: Exception) {
                 AppLogger.e("RVM connect", e)
                 loading = false
+                connectFailed = true
+                libraryError = true
+                if (searchPhase == SearchPhase.LOADING) {
+                    searchPhase = SearchPhase.ERROR
+                }
             }
         }
     }
 
-    val current: Folder get() = folders.last()
-
-    val isRoot: Boolean get() = folders.size == 1
-
     fun isFavorite(item: MediaItem): Boolean {
-        return favoriteOverrides[item.mediaId] ?: MediaItemHelper.isFavoriteField(item.mediaMetadata)
+        val id = stationId(item)
+        return favoriteOverrides[id] ?: (id in favoriteIds || MediaItemHelper.isFavoriteField(item.mediaMetadata))
     }
 
     fun isNowPlayingFavorite(): Boolean {
-        val id = currentMediaId ?: return false
-        return favoriteOverrides[id] ?: MediaItemHelper.isFavoriteField(nowPlaying)
+        val id = currentMediaId?.let { MediaId.normalizeFromSearchId(it) } ?: return false
+        return favoriteOverrides[id] ?: (id in favoriteIds || MediaItemHelper.isFavoriteField(nowPlaying))
     }
 
-    fun open(item: MediaItem) {
-        val md = item.mediaMetadata
-        when {
-            md.isBrowsable == true -> {
-                folders.add(Folder(item.mediaId, md.title?.toString() ?: ""))
-                load()
-            }
+    /**
+     * Whether the item is the station on air (a search result and a favorite of one station are the same).
+     */
+    fun isCurrent(item: MediaItem): Boolean {
+        val id = currentMediaId ?: return false
+        return MediaId.normalizeFromSearchId(id) == stationId(item)
+    }
 
-            md.isPlayable == true -> play(item)
+    /**
+     * Shows the list of a library section.
+     */
+    fun selectLibraryTab(tab: LibraryTab) {
+        if (tab == libraryTab) {
+            return
+        }
+        libraryTab = tab
+        items = emptyList()
+        load()
+    }
+
+    // region Search
+
+    fun hasSearchCriteria(): Boolean = searchText.isNotBlank() || searchCountry != null || searchGenre != null
+
+    /**
+     * The text of the search field changed: searches after a short pause of typing.
+     */
+    fun onSearchText(text: String) {
+        searchText = text
+        typingJob?.cancel()
+        if (hasSearchCriteria().not()) {
+            runSearch()
+            return
+        }
+        typingJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(SEARCH_PAUSE_MS)
+            runSearch()
         }
     }
 
     /**
-     * Country whose stations a search started here is limited to, or null for a search everywhere.
+     * The search button of the keyboard: searches at once.
      */
-    val searchCountry: String?
-        get() {
-            val folder = current
-            if (folder.query != null) {
-                return folder.country
-            }
-            val id = folder.id
-            return when {
-                id == MediaId.MEDIA_ID_COUNTRY_STATIONS ->
-                    LocationStorage(WeakReference(getApplication<Application>())).getCountryCode()
-                id.startsWith(MediaId.MEDIA_ID_COUNTRIES_LIST) && id != MediaId.MEDIA_ID_COUNTRIES_LIST ->
-                    id.removePrefix(MediaId.MEDIA_ID_COUNTRIES_LIST)
-                else -> null
-            }
-        }
+    fun submitSearch() {
+        runSearch()
+    }
 
-    fun search(query: String) {
-        val q = query.trim()
-        if (q.isEmpty()) {
+    fun pickSearchCountry(code: String?) {
+        searchCountry = code
+        runSearch()
+    }
+
+    fun pickSearchGenre(genre: String?) {
+        searchGenre = genre
+        runSearch()
+    }
+
+    private fun searchQuery(page: Int): String {
+        return SearchQuery(
+            searchText.trim(), searchCountry, searchGenre, page * DependencyRegistryCommon.PAGE_SIZE
+        ).encode()
+    }
+
+    /**
+     * Asks the catalog for the first page of the current text, country and genre. A late answer of an older
+     * request is dropped ([searchGen]).
+     */
+    fun runSearch() {
+        typingJob?.cancel()
+        searchJob?.cancel()
+        val gen = ++searchGen
+        searchRun++
+        searchMoreFailures = 0
+        searchPage = 0
+        searchEnd = false
+        searchLoadingMore = false
+        searchItems = emptyList()
+        if (hasSearchCriteria().not()) {
+            searchPhase = SearchPhase.IDLE
             return
         }
-        val country = searchCountry
-        if (current.query != null) {
-            folders.removeAt(folders.lastIndex)
+        val b = browser
+        if (b == null) {
+            // Not connected (yet): init runs the search again once it is; if it failed, show the error.
+            searchPhase = if (connectFailed) SearchPhase.ERROR else SearchPhase.LOADING
+            return
         }
-        folders.add(Folder(MediaId.MEDIA_ID_SEARCH_FROM_APP, q, q, country))
-        load()
+        searchPhase = SearchPhase.LOADING
+        searchCutOff = false
+        searchMirrorDate = null
+        val startedAt = com.yuriy.openradio.shared.model.net.CatalogStatus.now()
+        searchJob = viewModelScope.launch {
+            val result = try {
+                b.getSearchResult(searchQuery(0), 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("RVM search", e)
+                null
+            }
+            if (gen != searchGen) {
+                return@launch
+            }
+            val list = result?.value?.distinctBy { it.mediaId } ?: emptyList()
+            val failed = list.isEmpty() &&
+                    (result == null || result.resultCode != androidx.media3.session.LibraryResult.RESULT_SUCCESS)
+            searchItems = list
+            // A short first page means the catalog has no more: no need to ask for the next one.
+            searchEnd = list.size < DependencyRegistryCommon.PAGE_SIZE
+            searchCutOff = failed && com.yuriy.openradio.shared.model.net.CatalogStatus.cutOffSince(startedAt)
+            searchMirrorDate = mirrorDateSince(startedAt)
+            searchPhase = when {
+                failed -> SearchPhase.ERROR
+                list.isEmpty() -> SearchPhase.EMPTY
+                else -> SearchPhase.RESULTS
+            }
+            checkStations(list, restart = true)
+        }
     }
+
+    /**
+     * "Retry" under the list after the next page failed several times.
+     */
+    fun retryMoreSearch() {
+        searchMoreFailures = 0
+        loadMoreSearch()
+    }
+
+    /**
+     * Loads the next page of the search when the list is scrolled to its end.
+     */
+    fun loadMoreSearch() {
+        val b = browser ?: return
+        if (searchPhase != SearchPhase.RESULTS || searchLoadingMore || searchEnd || searchMoreFailures >= 3) {
+            return
+        }
+        val gen = searchGen
+        val page = searchPage + 1
+        searchLoadingMore = true
+        viewModelScope.launch {
+            val next = try {
+                b.getSearchResult(searchQuery(page), 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await().value
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("RVM search more", e)
+                null
+            }
+            if (gen != searchGen) {
+                return@launch
+            }
+            val known = searchItems.mapTo(HashSet()) { it.mediaId }
+            val knownNames = searchItems.mapTo(HashSet()) { sameStationKey(it) }
+            val fresh = next?.filter {
+                known.contains(it.mediaId).not() && knownNames.add(sameStationKey(it))
+            } ?: emptyList()
+            if (next == null) {
+                searchMoreFailures++
+            } else if (fresh.isEmpty()) {
+                searchEnd = true
+            } else {
+                searchMoreFailures = 0
+                searchPage = page
+                searchItems = searchItems + fresh
+                checkStations(fresh, restart = false)
+            }
+            searchLoadingMore = false
+        }
+    }
+
+    // endregion
 
     /**
      * Own stations can be deleted (long press).
      */
     val canDelete: Boolean
-        get() = current.id == MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST
+        get() = libraryTab == LibraryTab.MINE
 
     fun deleteStation(item: MediaItem) {
         com.yuriy.openradio.shared.dependencies.DependencyRegistryCommonUi.removeStationPresenter()
@@ -346,13 +538,12 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
                     OpenRadioStore.makeStaleIdsBundle(stale)
                 ).await()
             }
-            refreshRoot()
+            refresh()
         }
     }
 
     val canReorder: Boolean
-        get() = current.id == MediaId.MEDIA_ID_FAVORITES_LIST ||
-                current.id == MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST
+        get() = libraryTab != LibraryTab.RECENT
 
     /**
      * Moves a station one place while it is dragged; [saveOrder] stores the order afterwards.
@@ -377,7 +568,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         }
         sendCommand(
             OpenRadioService.CMD_SET_ORDER,
-            OpenRadioStore.makeSetOrderBundle(items.map { it.mediaId }, current.id)
+            OpenRadioStore.makeSetOrderBundle(items.map { it.mediaId }, libraryTab.folderId)
         )
     }
 
@@ -395,40 +586,16 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         items = list
         sendCommand(
             OpenRadioService.CMD_SET_ORDER,
-            OpenRadioStore.makeSetOrderBundle(list.map { it.mediaId }, current.id)
+            OpenRadioStore.makeSetOrderBundle(list.map { it.mediaId }, libraryTab.folderId)
         )
     }
 
     /**
-     * @return false when already at the root (the caller then closes the app).
+     * Reloads the library list (and the set of favorites) from the service.
      */
-    fun back(): Boolean {
-        if (isRoot) {
-            return false
-        }
-        folders.removeAt(folders.lastIndex)
-        load()
-        return true
-    }
-
-    fun goHome() {
-        while (folders.size > 1) {
-            folders.removeAt(folders.lastIndex)
-        }
-        load()
-    }
-
     fun refresh() {
         load()
-    }
-
-    /**
-     * Reloads the root (local country, favorites) if it is the current folder.
-     */
-    fun refreshRoot() {
-        if (isRoot) {
-            load()
-        }
+        refreshFavoriteIds()
     }
 
     private fun mirrorDateSince(since: Long): String? {
@@ -443,102 +610,72 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load() {
         val b = browser ?: return
-        val folder = current
-        loading = true
-        loadFailed = false
-        catalogCutOff = false
-        mirrorDate = null
-        val startedAt = com.yuriy.openradio.shared.model.net.CatalogStatus.now()
-        loadingSince = android.os.SystemClock.elapsedRealtime()
+        val tab = libraryTab
+        val gen = ++libraryGen
+        loading = items.isEmpty()
+        libraryError = false
         reordering = false
-        page = 0
-        endReached = folder.query != null || folder.id == MediaId.MEDIA_ID_ROOT ||
-                folder.id == MediaId.MEDIA_ID_FAVORITES_LIST || folder.id == MediaId.MEDIA_ID_ALL_CATEGORIES
         viewModelScope.launch {
             val result = try {
-                if (folder.query != null) {
-                    val query = SearchQuery(folder.query, folder.country).encode()
-                    b.getSearchResult(query, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await()
-                } else {
-                    b.getChildren(folder.id, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await()
-                }
+                b.getChildren(tab.folderId, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                AppLogger.e("RVM load ${folder.id}", e)
+                AppLogger.e("RVM load ${tab.folderId}", e)
                 null
             }
-            // Ignore late results of a folder the user already left.
-            if (current == folder) {
-                val list = (result?.value?.toList() ?: emptyList()).filter {
-                    folder.id != MediaId.MEDIA_ID_ROOT || it.mediaId != MediaId.MEDIA_ID_ALL_CATEGORIES
-                }
-                genresInCountOrder = if (folder.id == MediaId.MEDIA_ID_ALL_CATEGORIES) list else emptyList()
-                items = if (genresInCountOrder.isNotEmpty() && genresByName) sortByName(list) else list
-                loadFailed = list.isEmpty() &&
-                        (result == null || result.resultCode != androidx.media3.session.LibraryResult.RESULT_SUCCESS)
-                catalogCutOff = loadFailed && com.yuriy.openradio.shared.model.net.CatalogStatus.cutOffSince(startedAt)
-                mirrorDate = mirrorDateSince(startedAt)
+            // Ignore late results of a section the user already left, or of an older request.
+            if (gen == libraryGen) {
+                val ok = result != null && result.resultCode == androidx.media3.session.LibraryResult.RESULT_SUCCESS
                 loading = false
-                checkStations(list, restart = true)
+                libraryError = ok.not()
+                if (ok.not()) {
+                    // Keep what is shown: a failed reload must not look like an empty library.
+                    return@launch
+                }
+                val list = result?.value?.toList() ?: emptyList()
+                items = list
+                if (tab == LibraryTab.FAVORITES) {
+                    favoriteIds = list.mapTo(HashSet()) { stationId(it) }
+                }
+                // Not a restart: entering the library must not cancel the check of search results.
+                checkStations(list, restart = false)
             }
         }
     }
 
     /**
-     * Loads the next page of a long catalog folder when the list is scrolled to its end.
+     * Which stations are in Favorites, to draw hearts of search results right.
      */
-    fun loadMore() {
+    private fun refreshFavoriteIds() {
         val b = browser ?: return
-        if (loading || endReached || items.size < DependencyRegistryCommon.PAGE_SIZE) {
-            return
-        }
-        val folder = current
-        loading = true
+        val gen = ++favoritesGen
         viewModelScope.launch {
-            val next = try {
-                b.getChildren(folder.id, page + 1, DependencyRegistryCommon.UI_PAGE_SIZE, null).await().value
+            val list = try {
+                b.getChildren(MediaId.MEDIA_ID_FAVORITES_LIST, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null)
+                    .await().value
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                AppLogger.e("RVM more ${folder.id}", e)
+                AppLogger.e("RVM favorites", e)
                 null
+            } ?: return@launch
+            // An older answer, or one that started before the user's last tap, must not undo it.
+            // A command still on its way: the refresh after it will bring the right answer.
+            if (gen != favoritesGen || favoriteCommands > 0) {
+                return@launch
             }
-            if (current == folder) {
-                val known = items.mapTo(HashSet()) { it.mediaId }
-                val knownNames = items.mapTo(HashSet()) { sameStationKey(it) }
-                val fresh = next?.filter {
-                    known.contains(it.mediaId).not() && knownNames.add(sameStationKey(it))
-                } ?: emptyList()
-                if (fresh.isEmpty()) {
-                    endReached = true
-                } else {
-                    page++
-                    items = items + fresh
-                    checkStations(fresh, restart = false)
-                }
-                loading = false
-            }
+            favoriteIds = list.mapTo(HashSet()) { stationId(it) }
+            // The service is the truth: a favorite changed elsewhere (notification, Android Auto) shows up too.
+            favoriteOverrides.clear()
         }
     }
 
     /**
-     * Genres as the catalog gave them (most stations first), to switch back from sorting by name.
+     * Search shown again: favorites may have changed outside the app's screens.
      */
-    private var genresInCountOrder: List<MediaItem> = emptyList()
-
-    val isGenres: Boolean
-        get() = current.id == MediaId.MEDIA_ID_ALL_CATEGORIES && current.query == null
-
-    fun setGenresSortByName(byName: Boolean) {
-        genresByName = byName
-        uiPrefs.edit().putBoolean(KEY_GENRES_BY_NAME, byName).apply()
-        if (isGenres && genresInCountOrder.isNotEmpty()) {
-            items = if (byName) sortByName(genresInCountOrder) else genresInCountOrder
-        }
-    }
-
-    private fun sortByName(list: List<MediaItem>): List<MediaItem> {
-        val collator = java.text.Collator.getInstance()
-        return list.sortedWith { a, b ->
-            collator.compare(a.mediaMetadata.title?.toString() ?: "", b.mediaMetadata.title?.toString() ?: "")
-        }
+    fun syncFavorites() {
+        refreshFavoriteIds()
     }
 
     private fun readVolume() {
@@ -599,28 +736,6 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Shows the stations of a genre (picked in the search filter).
-     */
-    fun openGenre(genre: MediaItem) {
-        if (current.query != null) {
-            folders.removeAt(folders.lastIndex)
-        }
-        folders.add(Folder(genre.mediaId, genre.mediaMetadata.title?.toString() ?: ""))
-        load()
-    }
-
-    /**
-     * Shows the stations of a country (picked in the search filter).
-     */
-    fun openCountry(code: String) {
-        if (current.query != null) {
-            folders.removeAt(folders.lastIndex)
-        }
-        folders.add(Folder(MediaId.MEDIA_ID_COUNTRIES_LIST + code, LocationService.displayCountryName(code)))
-        load()
-    }
-
     // endregion
 
     // region Station check
@@ -653,42 +768,22 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     /**
-     * Stations of the list cut by the network (hidden or not).
-     */
-    val cutOffCount: Int
-        get() = items.count { isCutOff(it) }
-
-    /**
-     * Catalog folders hide stations that do not play; search, favorites, own and recent ones keep them, marked.
-     */
-    private val hidesFailed: Boolean
-        get() {
-            val folder = current
-            if (folder.query != null) {
-                return false
-            }
-            return when (folder.id) {
-                MediaId.MEDIA_ID_ROOT, MediaId.MEDIA_ID_FAVORITES_LIST, MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST,
-                MediaId.MEDIA_ID_RECENT_LIST -> false
-                else -> true
-            }
-        }
-
-    /**
-     * What the current folder shows.
+     * What the library section shows.
      */
     val shownItems: List<MediaItem>
-        get() {
-            @Suppress("UNUSED_VARIABLE") val v = checkVersion
-            val app = getApplication<Application>()
-            if (hidesFailed.not() || StationCheck.isHideEnabled(app).not()) {
-                return items
-            }
-            return items.filter { isFailed(it).not() }
-        }
+        get() = items
 
-    val hiddenCount: Int
-        get() = items.size - shownItems.size
+    /**
+     * Search results; stations known not to play are left out when the setting "hide stations that do not play"
+     * is on (the library lists show everything: the user put those stations there).
+     */
+    val shownSearchItems: List<MediaItem>
+        get() {
+            if (StationCheck.isHideEnabled(getApplication<Application>()).not()) {
+                return searchItems
+            }
+            return searchItems.filter { isFailed(it).not() }
+        }
 
     /**
      * Checks the stations of a list that have no fresh result, a few at a time, in the background.
@@ -737,18 +832,21 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
      * Settings changed what can play, or the user asked to check again.
      */
     fun recheckStations() {
-        checkStations(items, restart = true)
+        checkStations(items + searchItems, restart = true)
     }
 
     // endregion
 
-    fun play(item: MediaItem) {
+    /**
+     * Plays [item]; [source] is the list it was picked from, the player goes on with the next stations of it.
+     */
+    fun play(item: MediaItem, source: List<MediaItem>) {
         val b = browser ?: return
-        if (item.mediaId == currentMediaId && b.playbackState != Player.STATE_IDLE) {
+        if (isCurrent(item) && b.playbackState != Player.STATE_IDLE) {
             togglePlay()
             return
         }
-        val playlist = shownItems.filter { it.mediaMetadata.isPlayable == true }.ifEmpty { listOf(item) }
+        val playlist = source.filter { it.mediaMetadata.isPlayable == true }.ifEmpty { listOf(item) }
         val index = playlist.indexOfFirst { it.mediaId == item.mediaId }.coerceAtLeast(0)
         b.setMediaItems(playlist, index, C.TIME_UNSET)
         b.prepare()
@@ -786,19 +884,30 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun setFavorite(mediaId: String, favorite: Boolean) {
         val b = browser ?: return
-        favoriteOverrides[mediaId] = favorite
+        favoriteOverrides[MediaId.normalizeFromSearchId(mediaId)] = favorite
+        // Refreshes already in flight were asked before this tap: drop their answers.
+        favoritesGen++
+        favoriteCommands++
         val args = OpenRadioStore.makeUpdateIsFavoriteBundle(mediaId)
         // The service names the command after the current state: "FAVORITE_OFF" turns it on.
         val command = if (favorite) OpenRadioService.CMD_FAVORITE_OFF else OpenRadioService.CMD_FAVORITE_ON
         viewModelScope.launch {
+            var failed = false
             try {
                 b.sendCustomCommand(SessionCommand(command, Bundle()), args).await()
-                if (current.id == MediaId.MEDIA_ID_FAVORITES_LIST || isRoot) {
-                    load()
-                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                favoriteCommands--
+                throw e
             } catch (e: Exception) {
                 AppLogger.e("RVM favorite", e)
+                failed = true
             }
+            favoriteCommands--
+            if (failed.not() && libraryTab == LibraryTab.FAVORITES) {
+                load()
+            }
+            // After a failure this shows what the service really has.
+            refreshFavoriteIds()
         }
     }
 
@@ -835,10 +944,6 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         nowPlaying = if (player.currentMediaItem != null) player.mediaMetadata else null
         currentMediaId = player.currentMediaItem?.mediaId
         nowPlaying?.let { recordTrack(it) }
-        if (previousId == null && currentMediaId != null) {
-            // The first station played may add "Recent" to the root.
-            refreshRoot()
-        }
         isPlaying = player.isPlaying
         isBuffering = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
     }
@@ -907,7 +1012,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         private const val MAX_HISTORY = 100
         private const val KEY_HISTORY = "history"
-        private const val KEY_GENRES_BY_NAME = "genres_by_name"
+        private const val SEARCH_PAUSE_MS = 450L
         private const val CHECK_PARALLEL = 4
     }
 }
