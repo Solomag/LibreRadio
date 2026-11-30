@@ -430,7 +430,14 @@ private fun SearchResults(vm: RadioViewModel, state: LazyListState) {
 @Composable
 private fun GenreDialog(vm: RadioViewModel, onDismiss: () -> Unit, onPick: (MediaItem?) -> Unit) {
     var all by remember { mutableStateOf<List<MediaItem>?>(null) }
-    LaunchedEffect(Unit) { all = vm.loadGenres() }
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(attempt) {
+        failed = false
+        val loaded = vm.loadGenres()
+        all = loaded
+        failed = loaded == null
+    }
     var query by remember { mutableStateOf("") }
     val shown = remember(all, query) {
         (all ?: emptyList()).filter {
@@ -465,8 +472,21 @@ private fun GenreDialog(vm: RadioViewModel, onDismiss: () -> Unit, onPick: (Medi
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                if (all == null) {
+                if (all == null && failed.not()) {
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                }
+                if (failed) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.catalog_error),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.catalog_retry)) }
+                    }
                 }
                 LazyColumn {
                     if (query.isBlank()) {
