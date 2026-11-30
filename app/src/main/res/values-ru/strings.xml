@@ -176,4 +176,5 @@
     <string name="filter_genre_desc">Жанр: %s</string>
     <string name="search_load_more">Загружаем ещё…</string>
     <string name="lib_delete_station">Удалить «%s»</string>
+    <string name="search_popular_in">Популярное: %1$s</string>
 </resources>

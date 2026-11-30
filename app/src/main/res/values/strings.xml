@@ -193,4 +193,5 @@
     <string name="filter_genre_desc">Genre: %s</string>
     <string name="search_load_more">Loading more…</string>
     <string name="lib_delete_station">Remove %s</string>
+    <string name="search_popular_in">Popular in %1$s</string>
 </resources>

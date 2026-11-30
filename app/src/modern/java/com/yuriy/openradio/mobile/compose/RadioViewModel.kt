@@ -114,6 +114,16 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         private set
 
     /**
+     * Stations most listened to in the user's region (country of the phone), shown in Search while nothing is
+     * asked. [regionCountry] is the country code they belong to.
+     */
+    var regionStations by mutableStateOf<List<MediaItem>>(emptyList())
+        private set
+    var regionCountry by mutableStateOf<String?>(null)
+        private set
+    private var regionJob: kotlinx.coroutines.Job? = null
+
+    /**
      * Number of the current search request (grows with each new query or filter); the screen starts from the
      * top when it changes. [searchRunApplied] is the number the screen has already reacted to.
      */
@@ -324,6 +334,7 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
                 resetPlayerVolume()
                 load()
                 refreshFavoriteIds()
+                loadRegionStations()
                 if (hasSearchCriteria()) {
                     runSearch()
                 }
@@ -476,6 +487,37 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
                 else -> SearchPhase.RESULTS
             }
             checkStations(list, restart = true)
+        }
+    }
+
+    /**
+     * Asks the catalog for the most clicked stations of the phone's country (a search by country alone, the
+     * catalog orders by clicks). Does nothing when they are loaded already or a request is on its way.
+     */
+    fun loadRegionStations() {
+        val b = browser ?: return
+        val code = com.yuriy.openradio.shared.model.storage.LocationStorage(
+            java.lang.ref.WeakReference(getApplication<Application>())
+        ).getCountryCode().uppercase(java.util.Locale.ROOT)
+        if (code.length != 2 || (regionCountry == code && regionStations.isNotEmpty()) || regionJob?.isActive == true) {
+            return
+        }
+        regionJob = viewModelScope.launch {
+            val list = try {
+                val query = SearchQuery("", code, null, 0).encode()
+                b.getSearchResult(query, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await().value
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("RVM region", e)
+                null
+            }
+            if (list.isNullOrEmpty()) {
+                return@launch
+            }
+            val names = HashSet<String>()
+            regionStations = list.filter { names.add(sameStationKey(it)) }.take(REGION_COUNT)
+            regionCountry = code
         }
     }
 
@@ -1073,6 +1115,7 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         private const val SEARCH_PAUSE_MS = 450L
         private const val CHECK_PARALLEL = 4
         private const val MAX_REPEAT_PAGES = 3
+        private const val REGION_COUNT = 4
         private const val KEY_TAB = "libraryTab"
         private const val KEY_QUERY = "searchText"
         private const val KEY_COUNTRY = "searchCountry"

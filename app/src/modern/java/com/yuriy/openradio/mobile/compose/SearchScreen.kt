@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -226,7 +228,14 @@ private fun FilterBox(
  */
 @Composable
 private fun SearchHint(vm: RadioViewModel) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    // The phone may have moved to another country, or the first answer failed: ask again when this is shown.
+    LaunchedEffect(Unit) { vm.loadRegionStations() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
         Text(
             stringResource(R.string.search_prompt),
             style = MaterialTheme.typography.bodyMedium,
@@ -248,6 +257,27 @@ private fun SearchHint(vm: RadioViewModel) {
                     },
                     label = { Text(name) },
                     modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+        }
+        val region = vm.regionCountry
+        if (region != null && vm.regionStations.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                stringResource(R.string.search_popular_in, LocationService.displayCountryName(region)),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(4.dp))
+            for (item in vm.regionStations) {
+                StationRow(
+                    item = item,
+                    playing = vm.isCurrent(item),
+                    favorite = vm.isFavorite(item),
+                    onClick = { vm.play(item, vm.regionStations) },
+                    onFavorite = { vm.toggleFavorite(item) },
+                    modifier = Modifier.padding(horizontal = (-8).dp)
                 )
             }
         }
