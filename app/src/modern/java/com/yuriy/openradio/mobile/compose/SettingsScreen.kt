@@ -54,7 +54,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,13 +165,18 @@ interface SettingsHost {
  */
 @Composable
 fun SettingsScreen(vm: RadioViewModel, host: SettingsHost, onBack: () -> Unit) {
+    // The equalizer is a page of its own: its sliders must not sit under the finger while scrolling settings.
+    var eqOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = eqOpen) { eqOpen = false }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.settings_title)) },
+                    title = {
+                        Text(stringResource(if (eqOpen) R.string.settings_section_eq else R.string.settings_title))
+                    },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = { if (eqOpen) eqOpen = false else onBack() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
                         }
                     },
@@ -176,6 +184,18 @@ fun SettingsScreen(vm: RadioViewModel, host: SettingsHost, onBack: () -> Unit) {
                 )
             }
         ) { padding ->
+            if (eqOpen) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 24.dp)
+                ) {
+                    EqualizerSection()
+                }
+                return@Scaffold
+            }
             Column(
                 Modifier
                     .fillMaxSize()
@@ -186,7 +206,12 @@ fun SettingsScreen(vm: RadioViewModel, host: SettingsHost, onBack: () -> Unit) {
             ) {
                 SleepTimerSection()
                 PlaybackSection(vm)
-                EqualizerSection()
+                Header(stringResource(R.string.settings_section_eq))
+                ClickRow(
+                    Icons.Rounded.Equalizer,
+                    stringResource(R.string.settings_eq_open),
+                    stringResource(R.string.settings_eq_desc)
+                ) { eqOpen = true }
                 NetworkSection(vm)
                 StationsSection(vm)
                 CatalogSection(vm, host)
@@ -268,7 +293,6 @@ private fun PlaybackSection(vm: RadioViewModel) {
 @Composable
 private fun EqualizerSection() {
     val presenter = remember { DependencyRegistryCommonUi.equalizerPresenter() }
-    Header(stringResource(R.string.settings_section_eq))
     Text(
         stringResource(R.string.settings_eq_desc),
         style = MaterialTheme.typography.bodyMedium,

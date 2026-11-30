@@ -25,6 +25,7 @@
     <string name="settings_bt_resume">Продолжать при переподключении того же Bluetooth-устройства</string>
     <string name="settings_volume">Громкость плеера</string>
     <string name="settings_section_eq">Эквалайзер</string>
+    <string name="settings_eq_open">Открыть эквалайзер</string>
     <string name="settings_eq_preset">Пресет</string>
     <string name="settings_eq_custom">Своя настройка</string>
     <string name="settings_eq_bands_hint">Подвиньте полосу, чтобы настроить звук под себя</string>

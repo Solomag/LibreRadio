@@ -41,6 +41,7 @@
     <string name="settings_bt_resume">Resume when the same Bluetooth device reconnects</string>
     <string name="settings_volume">Player volume</string>
     <string name="settings_section_eq">Equalizer</string>
+    <string name="settings_eq_open">Open equalizer</string>
     <string name="settings_eq_preset">Preset</string>
     <string name="settings_eq_custom">Custom</string>
     <string name="settings_eq_bands_hint">Move a band to set your own sound</string>
