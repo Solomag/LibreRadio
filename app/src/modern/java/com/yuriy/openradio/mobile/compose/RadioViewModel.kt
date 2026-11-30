@@ -122,6 +122,9 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
     var regionCountry by mutableStateOf<String?>(null)
         private set
     private var regionJob: kotlinx.coroutines.Job? = null
+    private var regionJobCountry: String? = null
+    private var regionAsked: String? = null
+    private var regionEmpty = false
 
     /**
      * Number of the current search request (grows with each new query or filter); the screen starts from the
@@ -499,9 +502,17 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         val code = com.yuriy.openradio.shared.model.storage.LocationStorage(
             java.lang.ref.WeakReference(getApplication<Application>())
         ).getCountryCode().uppercase(java.util.Locale.ROOT)
-        if (code.length != 2 || (regionCountry == code && regionStations.isNotEmpty()) || regionJob?.isActive == true) {
+        if (code.length != 2 || regionAsked == code && (regionStations.isNotEmpty() || regionEmpty)) {
             return
         }
+        if (regionJob?.isActive == true) {
+            if (regionJobCountry == code) {
+                return
+            }
+            // The phone is in another country than the request on its way was made for.
+            regionJob?.cancel()
+        }
+        regionJobCountry = code
         regionJob = viewModelScope.launch {
             val list = try {
                 val query = SearchQuery("", code, null, 0).encode()
@@ -512,7 +523,18 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
                 AppLogger.e("RVM region", e)
                 null
             }
-            if (list.isNullOrEmpty()) {
+            if (regionCountry != null && regionCountry != code) {
+                // Stations of the old country must not stay under the new one.
+                regionStations = emptyList()
+                regionCountry = null
+            }
+            if (list == null) {
+                // A failed answer: asked again the next time Search is shown.
+                return@launch
+            }
+            regionAsked = code
+            regionEmpty = list.isEmpty()
+            if (list.isEmpty()) {
                 return@launch
             }
             val names = HashSet<String>()

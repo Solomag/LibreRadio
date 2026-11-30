@@ -276,8 +276,7 @@ private fun SearchHint(vm: RadioViewModel) {
                     playing = vm.isCurrent(item),
                     favorite = vm.isFavorite(item),
                     onClick = { vm.play(item, vm.regionStations) },
-                    onFavorite = { vm.toggleFavorite(item) },
-                    modifier = Modifier.padding(horizontal = (-8).dp)
+                    onFavorite = { vm.toggleFavorite(item) }
                 )
             }
         }
