@@ -602,6 +602,8 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         }
         java.util.Collections.swap(list, from, to)
         items = list
+        // A reload already on its way was asked before this move: its old order must not come back.
+        libraryGen++
         return true
     }
 
@@ -627,6 +629,8 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         }
         java.util.Collections.swap(list, from, to)
         items = list
+        // A reload already on its way was asked before this move: its old order must not come back.
+        libraryGen++
         sendCommand(
             OpenRadioService.CMD_SET_ORDER,
             OpenRadioStore.makeSetOrderBundle(list.map { it.mediaId }, libraryTab.folderId)
