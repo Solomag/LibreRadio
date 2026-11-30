@@ -44,7 +44,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -213,7 +213,7 @@ fun LibraryScreen(vm: RadioViewModel, state: LazyListState, onAddStation: () -> 
             return@Column
         }
         LazyColumn(state = state, contentPadding = PaddingValues(bottom = 8.dp), modifier = Modifier.fillMaxSize()) {
-            items(items, key = { it.mediaId }) { item ->
+            itemsIndexed(items, key = { _, it -> it.mediaId }) { index, item ->
                 val dragging = draggedId == item.mediaId
                 StationRow(
                     item = item,
@@ -258,6 +258,8 @@ fun LibraryScreen(vm: RadioViewModel, state: LazyListState, onAddStation: () -> 
                         null
                     },
                     onLongClick = if (vm.canDelete) ({ toDelete = item }) else null,
+                    onMoveUp = if (vm.canReorder && index > 0) ({ vm.move(item, -1) }) else null,
+                    onMoveDown = if (vm.canReorder && index < items.lastIndex) ({ vm.move(item, 1) }) else null,
                     modifier = if (dragging) {
                         Modifier
                             .zIndex(1f)
@@ -370,9 +372,13 @@ internal fun StationRow(
     cutOff: Boolean = false,
     dragHandle: Modifier? = null,
     onLongClick: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val md = item.mediaMetadata
+    val moveUpLabel = stringResource(R.string.compose_move_up)
+    val moveDownLabel = stringResource(R.string.compose_move_down)
     val title = md.title?.toString()?.trim() ?: ""
     val colors = if (playing) {
         ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
@@ -438,11 +444,28 @@ internal fun StationRow(
             .clip(RoundedCornerShape(18.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics {
+                // Reordering without a drag, for TalkBack and switch access.
+                val actions = mutableListOf<CustomAccessibilityAction>()
+                if (onMoveUp != null) {
+                    actions += CustomAccessibilityAction(moveUpLabel) {
+                        onMoveUp()
+                        true
+                    }
+                }
+                if (onMoveDown != null) {
+                    actions += CustomAccessibilityAction(moveDownLabel) {
+                        onMoveDown()
+                        true
+                    }
+                }
                 if (onLongClick != null) {
-                    customActions = listOf(CustomAccessibilityAction(deleteLabel) {
+                    actions += CustomAccessibilityAction(deleteLabel) {
                         onLongClick()
                         true
-                    })
+                    }
+                }
+                if (actions.isNotEmpty()) {
+                    customActions = actions
                 }
             }
     )

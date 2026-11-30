@@ -67,12 +67,16 @@ enum class SearchPhase { IDLE, LOADING, RESULTS, EMPTY, ERROR }
  * State holder of the Compose UI. Talks to [OpenRadioService] through a Media3 [MediaBrowser]:
  * browsing the catalog, search, playback and favorites.
  */
-class RadioViewModel(app: Application) : AndroidViewModel(app) {
+class RadioViewModel(app: Application, private val saved: androidx.lifecycle.SavedStateHandle) :
+    AndroidViewModel(app) {
 
     /**
      * The library list (Favorites, Recent or My stations, see [libraryTab]).
      */
-    var libraryTab by mutableStateOf(LibraryTab.FAVORITES)
+    var libraryTab by mutableStateOf(
+        saved.get<String>(KEY_TAB)?.let { name -> LibraryTab.entries.firstOrNull { it.name == name } }
+            ?: LibraryTab.FAVORITES
+    )
         private set
     var items by mutableStateOf<List<MediaItem>>(emptyList())
         private set
@@ -81,21 +85,28 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     // region Search state
 
-    var searchText by mutableStateOf("")
+    // The query and the filters survive the system killing the process; the results are asked for again.
+    var searchText by mutableStateOf(saved.get<String>(KEY_QUERY) ?: "")
         private set
 
     /**
      * Country code the search is limited to, null for all countries.
      */
-    var searchCountry by mutableStateOf<String?>(null)
+    var searchCountry by mutableStateOf<String?>(saved.get<String>(KEY_COUNTRY))
         private set
 
     /**
      * Genre (catalog tag) the search is limited to, null for all genres.
      */
-    var searchGenre by mutableStateOf<String?>(null)
+    var searchGenre by mutableStateOf<String?>(saved.get<String>(KEY_GENRE))
         private set
-    var searchPhase by mutableStateOf(SearchPhase.IDLE)
+    var searchPhase by mutableStateOf(
+        if (searchText.isNotBlank() || searchCountry != null || searchGenre != null) {
+            SearchPhase.LOADING
+        } else {
+            SearchPhase.IDLE
+        }
+    )
         private set
     var searchItems by mutableStateOf<List<MediaItem>>(emptyList())
         private set
@@ -260,6 +271,12 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var favoriteIds by mutableStateOf<Set<String>>(emptySet())
 
+    /**
+     * Whether [favoriteIds] came from the service. Until then the flag written into an item decides; after it
+     * only the service does (the flag of an old result would bring a removed heart back).
+     */
+    private var favoriteIdsKnown by mutableStateOf(false)
+
     private var browser: MediaBrowser? = null
     private var libraryGen = 0
     private var searchGen = 0
@@ -276,6 +293,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
     private var favoriteCommands = 0
     private var searchPage = 0
     private var searchEnd = false
+    private var searchRepeatPages = 0
     private var searchJob: kotlinx.coroutines.Job? = null
     private var typingJob: kotlinx.coroutines.Job? = null
 
@@ -323,12 +341,16 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isFavorite(item: MediaItem): Boolean {
         val id = stationId(item)
-        return favoriteOverrides[id] ?: (id in favoriteIds || MediaItemHelper.isFavoriteField(item.mediaMetadata))
+        return favoriteOverrides[id] ?: isFavoriteId(id) { MediaItemHelper.isFavoriteField(item.mediaMetadata) }
+    }
+
+    private inline fun isFavoriteId(id: String, flag: () -> Boolean): Boolean {
+        return if (favoriteIdsKnown) id in favoriteIds else (id in favoriteIds || flag())
     }
 
     fun isNowPlayingFavorite(): Boolean {
         val id = currentMediaId?.let { MediaId.normalizeFromSearchId(it) } ?: return false
-        return favoriteOverrides[id] ?: (id in favoriteIds || MediaItemHelper.isFavoriteField(nowPlaying))
+        return favoriteOverrides[id] ?: isFavoriteId(id) { MediaItemHelper.isFavoriteField(nowPlaying) }
     }
 
     /**
@@ -347,6 +369,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         libraryTab = tab
+        saved[KEY_TAB] = tab.name
         items = emptyList()
         load()
     }
@@ -360,6 +383,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun onSearchText(text: String) {
         searchText = text
+        saved[KEY_QUERY] = text
         typingJob?.cancel()
         if (hasSearchCriteria().not()) {
             runSearch()
@@ -380,11 +404,13 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pickSearchCountry(code: String?) {
         searchCountry = code
+        saved[KEY_COUNTRY] = code
         runSearch()
     }
 
     fun pickSearchGenre(genre: String?) {
         searchGenre = genre
+        saved[KEY_GENRE] = genre
         runSearch()
     }
 
@@ -406,6 +432,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         searchMoreFailures = 0
         searchPage = 0
         searchEnd = false
+        searchRepeatPages = 0
         searchLoadingMore = false
         searchItems = emptyList()
         if (hasSearchCriteria().not()) {
@@ -438,9 +465,9 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
             val failed = list.isEmpty() &&
                     (result == null || result.resultCode != androidx.media3.session.LibraryResult.RESULT_SUCCESS)
             searchItems = list
-            // A short first page means the catalog has no more: no need to ask for the next one. The service
-            // merges duplicates away, so a full catalog page can come back smaller: leave a wide margin.
-            searchEnd = list.size < DependencyRegistryCommon.PAGE_SIZE / 2
+            // The end is found when a page comes back empty: a page that is short after merging (duplicates, other
+            // catalogs, country filter) does not mean the catalog has no more.
+            searchEnd = list.isEmpty()
             searchCutOff = failed && com.yuriy.openradio.shared.model.net.CatalogStatus.cutOffSince(startedAt)
             searchMirrorDate = mirrorDateSince(startedAt)
             searchPhase = when {
@@ -488,17 +515,32 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
             val fresh = next?.filter {
                 known.contains(it.mediaId).not() && knownNames.add(sameStationKey(it))
             } ?: emptyList()
+            var again = false
             if (next == null) {
                 searchMoreFailures++
-            } else if (fresh.isEmpty()) {
+            } else if (next.isEmpty()) {
                 searchEnd = true
             } else {
                 searchMoreFailures = 0
                 searchPage = page
-                searchItems = searchItems + fresh
-                checkStations(fresh, restart = false)
+                if (fresh.isEmpty()) {
+                    // Only stations already shown: look further, but not forever.
+                    searchRepeatPages++
+                    if (searchRepeatPages >= MAX_REPEAT_PAGES) {
+                        searchEnd = true
+                    } else {
+                        again = true
+                    }
+                } else {
+                    searchRepeatPages = 0
+                    searchItems = searchItems + fresh
+                    checkStations(fresh, restart = false)
+                }
             }
             searchLoadingMore = false
+            if (again) {
+                loadMoreSearch()
+            }
         }
     }
 
@@ -560,6 +602,8 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         }
         java.util.Collections.swap(list, from, to)
         items = list
+        // A reload already on its way was asked before this move: its old order must not come back.
+        libraryGen++
         return true
     }
 
@@ -585,6 +629,8 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         }
         java.util.Collections.swap(list, from, to)
         items = list
+        // A reload already on its way was asked before this move: its old order must not come back.
+        libraryGen++
         sendCommand(
             OpenRadioService.CMD_SET_ORDER,
             OpenRadioStore.makeSetOrderBundle(list.map { it.mediaId }, libraryTab.folderId)
@@ -638,6 +684,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
                 items = list
                 if (tab == LibraryTab.FAVORITES) {
                     favoriteIds = list.mapTo(HashSet()) { stationId(it) }
+                    favoriteIdsKnown = true
                 }
                 // Not a restart: entering the library must not cancel the check of search results.
                 checkStations(list, restart = false)
@@ -667,6 +714,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             favoriteIds = list.mapTo(HashSet()) { stationId(it) }
+            favoriteIdsKnown = true
             // The service is the truth: a favorite changed elsewhere (notification, Android Auto) shows up too.
             favoriteOverrides.clear()
         }
@@ -724,16 +772,25 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
     // region Genre and country as search options
 
     /**
-     * Genres for the search filter, most stations first (each item's subtitle tells how many).
+     * Genres for the search filter, most stations first (each item's subtitle tells how many). Null when they
+     * could not be loaded.
      */
-    suspend fun loadGenres(): List<MediaItem> {
-        val b = browser ?: return emptyList()
+    suspend fun loadGenres(): List<MediaItem>? {
+        val b = browser ?: return null
         return try {
-            b.getChildren(MediaId.MEDIA_ID_ALL_CATEGORIES, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null)
-                .await().value?.toList() ?: emptyList()
+            val result = b.getChildren(MediaId.MEDIA_ID_ALL_CATEGORIES, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null)
+                .await()
+            if (result.resultCode != androidx.media3.session.LibraryResult.RESULT_SUCCESS) {
+                null
+            } else {
+                // The catalog always has genres: an empty list is a failed load.
+                result.value?.toList()?.takeIf { it.isNotEmpty() }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e("RVM genres", e)
-            emptyList()
+            null
         }
     }
 
@@ -1015,5 +1072,10 @@ class RadioViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_HISTORY = "history"
         private const val SEARCH_PAUSE_MS = 450L
         private const val CHECK_PARALLEL = 4
+        private const val MAX_REPEAT_PAGES = 3
+        private const val KEY_TAB = "libraryTab"
+        private const val KEY_QUERY = "searchText"
+        private const val KEY_COUNTRY = "searchCountry"
+        private const val KEY_GENRE = "searchGenre"
     }
 }

@@ -201,7 +201,9 @@ class OpenRadioServicePresenterImpl(
         val scoped = com.yuriy.openradio.shared.model.net.SearchQuery.decode(query)
         // Merge results of all search requests (by name and by tag, in every catalog). Later pages come from
         // the main catalog only: the others have no pages and would repeat their answer.
-        val catalogs = if (scoped.offset > 0) {
+        // Without a name only the main catalog can answer (by country or by genre): the others search by name
+        // and would get an empty query.
+        val catalogs = if (scoped.offset > 0 || scoped.text.isBlank()) {
             listOf(kotlin.Pair(mUrlLayer, mModelLayer))
         } else {
             listOf(kotlin.Pair(mUrlLayer, mModelLayer)) + mExtraCatalogs
@@ -211,8 +213,9 @@ class OpenRadioServicePresenterImpl(
             url.getSearchUrls(query).map { uri ->
                 val found = model.getStations(uri, mediaIdBuilder)
                 // The main catalog filters by genre itself; the others are filtered here.
-                if (genre == null || index == 0) found else found.filterTo(LinkedHashSet()) {
-                    it.genre.contains(genre, ignoreCase = true)
+                // Same rule as the main catalog: the whole tag, not a part of one.
+                if (genre == null || index == 0) found else found.filterTo(LinkedHashSet()) { station ->
+                    station.genre.split(',', ';', '/').any { it.trim().equals(genre.trim(), ignoreCase = true) }
                 }
             }
         }.flatten()
