@@ -166,6 +166,10 @@ class UrlLayerRadioBrowserImpl : UrlLayer {
         val scoped = SearchQuery.decode(query)
         val text = scoped.text.trim()
         val genre = scoped.genre
+        if (scoped.random != null) {
+            // Random stations within the filters; the name, if any, as a name only.
+            return listOf(makeSearchUrl(if (text.isEmpty()) null else "name" to text, scoped, genre))
+        }
         if (genre != null) {
             return listOf(makeSearchUrl(if (text.isEmpty()) null else "name" to text, scoped, genre))
         }
@@ -180,7 +184,8 @@ class UrlLayerRadioBrowserImpl : UrlLayer {
     }
 
     private fun makeSearchUrl(field: kotlin.Pair<String, String>?, scoped: SearchQuery, genre: String?): Uri {
-        val sb = StringBuilder(BASE_URL).append("stations/search?hidebroken=true&order=clickcount&reverse=true")
+        val order = if (scoped.random != null) "order=random" else "order=clickcount&reverse=true"
+        val sb = StringBuilder(BASE_URL).append("stations/search?hidebroken=true&").append(order)
         field?.let { sb.append('&').append(it.first).append('=').append(Uri.encode(it.second)) }
         // The exact tag match of the catalog is case sensitive and its tags are lower case.
         genre?.let {

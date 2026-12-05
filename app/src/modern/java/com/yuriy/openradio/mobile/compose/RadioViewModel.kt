@@ -127,6 +127,18 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
     private var regionEmpty = false
 
     /**
+     * "Random station": a request is on its way / the last one found nothing to play.
+     */
+    var randomLoading by mutableStateOf(false)
+        private set
+    var randomFailed by mutableStateOf(false)
+        private set
+    // Random stations fetched with one request, played one per tap; [randomScope] is the filters they obey.
+    private val randomQueue = ArrayDeque<MediaItem>()
+    private var randomScope: kotlin.Pair<String?, String?>? = null
+    private var randomJob: kotlinx.coroutines.Job? = null
+
+    /**
      * Number of the current search request (grows with each new query or filter); the screen starts from the
      * top when it changes. [searchRunApplied] is the number the screen has already reacted to.
      */
@@ -541,6 +553,70 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
             regionStations = list.filter { names.add(sameStationKey(it)) }.take(REGION_COUNT)
             regionCountry = code
         }
+    }
+
+    /**
+     * Plays a random station of the catalog, within the chosen country and genre if any. One request brings
+     * a handful of them; the next taps take the next ones, and the player's "next" goes on with the rest.
+     */
+    fun playRandom() {
+        val b = browser ?: return
+        if (randomJob?.isActive == true) {
+            return
+        }
+        randomFailed = false
+        val scope = searchCountry to searchGenre
+        if (randomScope != scope) {
+            randomQueue.clear()
+            randomScope = scope
+        }
+        if (playNextRandom()) {
+            return
+        }
+        randomLoading = true
+        randomJob = viewModelScope.launch {
+            val list = try {
+                val query = SearchQuery("", scope.first, scope.second, 0, System.nanoTime().toString()).encode()
+                b.getSearchResult(query, 0, DependencyRegistryCommon.UI_PAGE_SIZE, null).await().value
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                randomLoading = false
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("RVM random", e)
+                null
+            }
+            randomLoading = false
+            if (randomScope != scope) {
+                // The filters changed meanwhile: these stations are not what is asked for now.
+                return@launch
+            }
+            val names = HashSet<String>()
+            randomQueue.addAll(pickRandomCandidates(list.orEmpty()).filter { names.add(sameStationKey(it)) })
+            if (playNextRandom().not()) {
+                randomFailed = true
+            }
+        }
+    }
+
+    /**
+     * Stations of a random answer worth offering: playable, not the one on air, not known broken when such
+     * stations are hidden.
+     */
+    private fun pickRandomCandidates(list: List<MediaItem>): List<MediaItem> {
+        val hide = StationCheck.isHideEnabled(getApplication<Application>())
+        return list.filter {
+            it.mediaMetadata.isPlayable == true && isCurrent(it).not() && (hide.not() || isFailed(it).not())
+        }
+    }
+
+    private fun playNextRandom(): Boolean {
+        // The player may have gone on to queued ones with "next": a tap must bring a new station, not pause it.
+        var item = randomQueue.removeFirstOrNull() ?: return false
+        while (isCurrent(item)) {
+            item = randomQueue.removeFirstOrNull() ?: return false
+        }
+        play(item, listOf(item) + randomQueue)
+        return true
     }
 
     /**

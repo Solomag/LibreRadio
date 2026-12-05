@@ -81,13 +81,44 @@ class BrowseTree {
 
     fun getRadioStationByMediaId(mediaId: String) = mMediaIdToRadioStation[mediaId] ?: RadioStation.INVALID_INSTANCE
 
+    /**
+     * Forgets the children of [mediaId]. A station that is also a child of another folder stays known:
+     * Recent and Favorites share stations, and dropping Recent must not make Favorites unplayable.
+     */
     fun invalidate(mediaId: String) {
-        mMediaIdToChildren.remove(mediaId)?.forEach {
-            mMediaIdToMediaItem.remove(it.mediaId)
+        mMediaIdToChildren.remove(mediaId)?.forEach { item ->
+            if (mMediaIdToChildren.values.none { list -> list.any { it.mediaId == item.mediaId } }) {
+                mMediaIdToMediaItem.remove(item.mediaId)
+            }
         }
-        mMediaIdToChildrenRadioStations.remove(mediaId)?.forEach {
-            mMediaIdToRadioStation.remove(it.id)
+        mMediaIdToChildrenRadioStations.remove(mediaId)?.forEach { rs ->
+            if (mMediaIdToChildrenRadioStations.values.none { set -> set.any { it.id == rs.id } }) {
+                mMediaIdToRadioStation.remove(rs.id)
+            }
         }
+    }
+
+    /**
+     * The service's own items for [requested] (a playlist the UI sent) and where [startIndex] now points.
+     * An item the tree does not know is kept as sent when it can play ([canPlay]), dropped otherwise;
+     * the start stays on the station that was picked, not on whatever slid into its place.
+     */
+    fun resolvePlaylist(
+        requested: List<MediaItem>,
+        startIndex: Int,
+        canPlay: (MediaItem) -> Boolean
+    ): Pair<MutableList<MediaItem>, Int> {
+        val result = mutableListOf<MediaItem>()
+        var start = 0
+        for ((idx, item) in requested.withIndex()) {
+            val resolved = mMediaIdToMediaItem[item.mediaId] ?: item.takeIf(canPlay) ?: continue
+            if (idx <= startIndex) {
+                // The picked one, or the nearest kept item before it if the picked one is gone.
+                start = result.size
+            }
+            result.add(resolved)
+        }
+        return result to start
     }
 
     class BrowseData(val children: MutableList<MediaItem>, val radioStations: MutableSet<RadioStation>)

@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -193,6 +194,8 @@ fun RadioApp(vm: RadioViewModel, host: SettingsHost, onMenu: (MenuAction) -> Uni
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    // The bars sit under the keyboard: count them as part of it, not on top of it.
+                    .consumeWindowInsets(padding)
                     .imePadding()
             ) {
                 when (section) {

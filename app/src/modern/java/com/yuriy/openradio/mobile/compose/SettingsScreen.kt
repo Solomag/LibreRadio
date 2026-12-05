@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -200,6 +201,7 @@ fun SettingsScreen(vm: RadioViewModel, host: SettingsHost, onBack: () -> Unit) {
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .consumeWindowInsets(padding)
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 24.dp)

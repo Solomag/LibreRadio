@@ -203,7 +203,8 @@ class OpenRadioServicePresenterImpl(
         // the main catalog only: the others have no pages and would repeat their answer.
         // Without a name only the main catalog can answer (by country or by genre): the others search by name
         // and would get an empty query.
-        val catalogs = if (scoped.offset > 0 || scoped.text.isBlank()) {
+        // Random picks come from the main catalog only: it is the one that can shuffle.
+        val catalogs = if (scoped.offset > 0 || scoped.text.isBlank() || scoped.random != null) {
             listOf(kotlin.Pair(mUrlLayer, mModelLayer))
         } else {
             listOf(kotlin.Pair(mUrlLayer, mModelLayer)) + mExtraCatalogs

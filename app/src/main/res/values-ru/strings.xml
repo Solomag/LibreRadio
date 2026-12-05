@@ -146,7 +146,8 @@
     <string name="search_field_hint">Название станции</string>
     <string name="search_all_countries">Все страны</string>
     <string name="search_all_genres">Все жанры</string>
-    <string name="search_try">Попробуй поискать</string>
+    <string name="search_random">Случайная станция</string>
+    <string name="search_random_failed">Не удалось найти станцию. Попробуй ещё раз.</string>
     <string name="search_prompt">Введите название или выберите страну или жанр.</string>
     <string name="search_empty">Станции не найдены</string>
     <string name="search_empty_hint">Попробуйте другое название или снимите фильтр.</string>

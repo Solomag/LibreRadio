@@ -912,6 +912,16 @@ class OpenRadioService : MediaLibraryService() {
             //       there is additional configuration somewhere to specify to load a whole playlist.
 
             if (mediaItems.size != 1) {
+                // Not super: its onAddMediaItems drops stations the tree forgot and keeps the index,
+                // so a tap played a station a few rows lower.
+                val (items, pos) = mBrowseTree.resolvePlaylist(mediaItems, startIndex) {
+                    it.localConfiguration != null
+                }
+                if (items.isNotEmpty()) {
+                    return Futures.immediateFuture(
+                        MediaSession.MediaItemsWithStartPosition(items, pos, startPositionMs)
+                    )
+                }
                 return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             }
             val mediaId = mediaItems[0].mediaId

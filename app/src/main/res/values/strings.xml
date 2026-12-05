@@ -163,7 +163,8 @@
     <string name="search_field_hint">Station name</string>
     <string name="search_all_countries">All countries</string>
     <string name="search_all_genres">All genres</string>
-    <string name="search_try">Try searching</string>
+    <string name="search_random">Random station</string>
+    <string name="search_random_failed">Could not find a station. Try again.</string>
     <string name="search_prompt">Type a name, or pick a country or a genre.</string>
     <string name="search_empty">No stations found</string>
     <string name="search_empty_hint">Try another name or remove a filter.</string>

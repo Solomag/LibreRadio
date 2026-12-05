@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -58,7 +59,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -224,7 +224,7 @@ private fun FilterBox(
 }
 
 /**
- * Nothing asked yet: what to do, and two names to try.
+ * Nothing asked yet: a random station to start from, what to do, and popular stations of the phone's country.
  */
 @Composable
 private fun SearchHint(vm: RadioViewModel) {
@@ -236,30 +236,13 @@ private fun SearchHint(vm: RadioViewModel) {
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
+        RandomStationButton(vm)
+        Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.search_prompt),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            stringResource(R.string.search_try),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (name in SUGGESTIONS) {
-                SuggestionChip(
-                    onClick = {
-                        vm.onSearchText(name)
-                        vm.submitSearch()
-                    },
-                    label = { Text(name) },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-            }
-        }
         val region = vm.regionCountry
         if (region != null && vm.regionStations.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
@@ -283,7 +266,35 @@ private fun SearchHint(vm: RadioViewModel) {
     }
 }
 
-private val SUGGESTIONS = listOf("SomaFM", "KEXP")
+/**
+ * Plays a random station (within the filters, if any); a spinner while it is fetched, a line if none was found.
+ */
+@Composable
+private fun RandomStationButton(vm: RadioViewModel) {
+    FilledTonalButton(
+        onClick = { vm.playRandom() },
+        enabled = vm.randomLoading.not(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        if (vm.randomLoading) {
+            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        } else {
+            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.search_random))
+    }
+    if (vm.randomFailed) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.search_random_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+}
 
 @Composable
 private fun SearchLoading(run: Int) {

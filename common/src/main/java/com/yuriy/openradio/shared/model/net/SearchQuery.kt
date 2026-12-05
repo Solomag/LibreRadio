@@ -27,11 +27,13 @@ data class SearchQuery(
     val text: String,
     val countryCode: String? = null,
     val genre: String? = null,
-    val offset: Int = 0
+    val offset: Int = 0,
+    /** Not null: random stations in the limits; a new value each time, so the service does not repeat its cache. */
+    val random: String? = null
 ) {
 
     fun encode(): String {
-        if (countryCode == null && genre == null && offset == 0) {
+        if (countryCode == null && genre == null && offset == 0 && random == null) {
             return text
         }
         val sb = StringBuilder(MARK)
@@ -40,6 +42,7 @@ data class SearchQuery(
         if (offset > 0) {
             sb.append(KEY_OFFSET).append(offset).append(MARK)
         }
+        random?.let { sb.append(KEY_RANDOM).append(it.replace(MARK, " ")).append(MARK) }
         return sb.append(MARK).append(text).toString()
     }
 
@@ -49,6 +52,7 @@ data class SearchQuery(
         private const val KEY_COUNTRY = "country:"
         private const val KEY_GENRE = "genre:"
         private const val KEY_OFFSET = "offset:"
+        private const val KEY_RANDOM = "random:"
 
         fun decode(value: String): SearchQuery {
             if (value.startsWith(MARK).not()) {
@@ -62,14 +66,16 @@ data class SearchQuery(
             var country: String? = null
             var genre: String? = null
             var offset = 0
+            var random: String? = null
             for (part in value.substring(MARK.length, end).split(MARK)) {
                 when {
                     part.startsWith(KEY_COUNTRY) -> country = part.substring(KEY_COUNTRY.length).ifEmpty { null }
                     part.startsWith(KEY_GENRE) -> genre = part.substring(KEY_GENRE.length).ifEmpty { null }
                     part.startsWith(KEY_OFFSET) -> offset = part.substring(KEY_OFFSET.length).toIntOrNull() ?: 0
+                    part.startsWith(KEY_RANDOM) -> random = part.substring(KEY_RANDOM.length)
                 }
             }
-            return SearchQuery(value.substring(end + 2 * MARK.length), country, genre, offset)
+            return SearchQuery(value.substring(end + 2 * MARK.length), country, genre, offset, random)
         }
     }
 }
