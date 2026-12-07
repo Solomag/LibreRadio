@@ -59,25 +59,29 @@ class FavoritesStorage(contextRef: WeakReference<Context>) : AbstractRadioStatio
      */
     @Synchronized
     override fun remove(radioStation: RadioStation) {
-        val key = createKeyForRadioStation(radioStation)
-        mSet.remove(key)
-        super.remove(radioStation)
+        // A search result is stored under the station's own id (see add).
+        val station = RadioStation.makeCopyInstance(radioStation)
+        normalizeMediaId(station)
+        mSet.remove(createKeyForRadioStation(station))
+        super.remove(station)
     }
 
     /**
      * Check whether provided [RadioStation] is in Favorites preferences.
+     * A search result ("search:<id>") is the same station as its favorite.
      *
      * @param radioStation [RadioStation] to check in the Favorites.
      * @return True in case of success, False - otherwise.
      */
+    @Synchronized
     fun isFavorite(radioStation: RadioStation): Boolean {
-        val key = createKeyForRadioStation(radioStation)
+        val key = MediaId.normalizeFromSearchId(radioStation.id)
         if (mSet[key] != null) {
             return mSet[key] ?: false
         }
         val list = getAll()
         for (station in list) {
-            if (station.id == radioStation.id) {
+            if (station.id == key) {
                 mSet[key] = true
                 return true
             }

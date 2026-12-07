@@ -21,14 +21,15 @@
     android:background="@color/or_color_primary">
 
     <!-- The frame shows the remote's focus on the now playing panel: its own background is the
-         play / pause colour. Works on API 21, where a RelativeLayout has no foreground. -->
+         play / pause colour. Works on API 21, where a RelativeLayout has no foreground.
+         The top gap is the panel's margin, not the frame's: while the panel is hidden the frame
+         has no height and the list starts at the top. tv_focus_frame skips the same gap. -->
     <FrameLayout
         android:id="@+id/tv_current_radio_station_frame"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp"
-        android:layout_marginTop="10dp"
         android:layout_toStartOf="@id/tv_settings_btn"
         android:addStatesFromChildren="true"
         android:foreground="@drawable/tv_focus_frame">
@@ -38,6 +39,7 @@
             layout="@layout/tv_current_radio_station_item"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/tv_now_playing_top_gap"
             android:visibility="gone" />
     </FrameLayout>
 

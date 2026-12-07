@@ -1015,15 +1015,10 @@ class OpenRadioPlayer(
                 updateStreamMetadata(toDisplayString(mContext, exception))
                 return
             }
-            // A playlist page instead of a stream: the service plays the stream it lists.
-            if (mNumOfExceptions.getAndIncrement() <= MAX_EXCEPTIONS_COUNT &&
-                cause is UnrecognizedInputFormatException
-            ) {
+            if (isPlaylistPage(mNumOfExceptions.getAndIncrement(), cause)) {
                 mListener.onHandledError(exception)
                 return
             }
-            // Nothing retries other errors: the player has stopped, so say why instead of
-            // leaving "Buffering" on screen (a stuck HLS playlist, a broken stream).
             updateStreamMetadata(toDisplayString(mContext, exception))
         }
 
@@ -1190,5 +1185,16 @@ class OpenRadioPlayer(
         private const val MAX_EXCEPTIONS_COUNT = 5
 
         private const val HTTP_GONE = 410
+
+        /**
+         * Whether a player error is a playlist page instead of a stream: the service then plays the
+         * stream the playlist lists. Nothing retries any other error: the player has stopped, so its
+         * reason replaces "Buffering" under the station name (a stuck HLS playlist, a broken stream).
+         *
+         * @param errorsBefore Errors of this station before this one.
+         */
+        internal fun isPlaylistPage(errorsBefore: Int, cause: Throwable?): Boolean {
+            return errorsBefore <= MAX_EXCEPTIONS_COUNT && cause is UnrecognizedInputFormatException
+        }
     }
 }

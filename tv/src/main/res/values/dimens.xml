@@ -19,5 +19,7 @@
     <dimen name="activity_vertical_margin">10dp</dimen>
     <dimen name="list_item_img_width">50dp</dimen>
     <dimen name="list_item_padding">10dp</dimen>
+    <!-- Gap above the now playing panel (tv_main.xml, tv_focus_frame.xml). -->
+    <dimen name="tv_now_playing_top_gap">10dp</dimen>
 
 </resources>

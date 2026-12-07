@@ -586,7 +586,8 @@ class OpenRadioService : MediaLibraryService() {
         if (mediaItemCount != 0) {
             return
         }
-        val rsPlayable = MediaItemBuilder.buildPlayable(rs)
+        // The restored station keeps its heart in the now playing views.
+        val rsPlayable = MediaItemBuilder.buildPlayable(rs, mPresenter.isRadioStationFavorite(rs))
         val list = mutableListOf<MediaItem>()
         val radioStations = TreeSet<RadioStation>()
         // Create a NPL:
@@ -604,7 +605,7 @@ class OpenRadioService : MediaLibraryService() {
             AppLogger.d("$TAG create init npl with ${radioStations.size}")
             var isActiveStationFound = false
             for (item in radioStations) {
-                val playable = MediaItemBuilder.buildPlayable(item)
+                val playable = MediaItemBuilder.buildPlayable(item, mPresenter.isRadioStationFavorite(item))
                 if (item.id == rs.id) {
                     isActiveStationFound = true
                 }
