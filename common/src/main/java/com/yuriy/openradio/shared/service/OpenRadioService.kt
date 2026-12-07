@@ -105,6 +105,8 @@ class OpenRadioService : MediaLibraryService() {
     private lateinit var mSession: MediaLibrarySession
     private var mBrowser: MediaSession.ControllerInfo? = null
     private var mCurrentSearchQuery = AppUtils.EMPTY_STRING
+    // The folder of the last "Random station" answer; the one before it is dropped when a new one comes.
+    private var mLastRandomQuery: String? = null
 
     /**
      * Track selected Radio Station.
@@ -1161,6 +1163,11 @@ class OpenRadioService : MediaLibraryService() {
                         mExecutorService.submit {
 
                             mBrowseTree[query] = BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
+                            // Each random pick is its own query: keep only the latest batch, not one per tap.
+                            if (com.yuriy.openradio.shared.model.net.SearchQuery.decode(query).random != null) {
+                                mLastRandomQuery?.takeIf { it != query }?.let { mBrowseTree.invalidate(it) }
+                                mLastRandomQuery = query
+                            }
                             val size = radioStations.size
                             val result = action(size)
                             future.set(result)

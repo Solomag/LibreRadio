@@ -712,7 +712,9 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         val stale = listOf(
             MediaId.MEDIA_ID_ROOT,
             MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST,
-            MediaId.MEDIA_ID_FAVORITES_LIST
+            MediaId.MEDIA_ID_FAVORITES_LIST,
+            // A station is known while any cached folder holds it: Recent too, or a deleted one would still play.
+            MediaId.MEDIA_ID_RECENT_LIST
         )
         viewModelScope.launch {
             runCatching {
@@ -1135,6 +1137,8 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         if (player.currentMediaItem?.mediaId != previousId) {
             stationSubtitle = player.currentMediaItem?.mediaMetadata?.subtitle?.toString()?.trim()
             hasPlayedCurrent = false
+            // Heard already (the player went on with "next"): the "Random station" button must not bring it again.
+            player.currentMediaItem?.let { now -> randomQueue.removeAll { it.mediaId == now.mediaId } }
         }
         if (player.isPlaying) {
             hasPlayedCurrent = true
