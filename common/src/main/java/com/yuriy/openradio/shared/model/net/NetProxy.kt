@@ -65,7 +65,6 @@ object NetProxy {
     private const val KEY_HOST = "host"
     private const val KEY_PORT = "port"
     private const val KEY_USER = "user"
-    private const val KEY_PASSWORD = "password"
     private const val KEY_DPI_ARGS = "dpi_args"
 
     /**
@@ -76,6 +75,7 @@ object NetProxy {
     @Volatile
     private var mSettings = Settings(Type.OFF, "", 0, "", "")
     private var mPrefs: SharedPreferences? = null
+    private var mPassword: ProxyPasswordStore? = null
     private var mDefaultSelector: ProxySelector? = null
 
     /**
@@ -92,12 +92,14 @@ object NetProxy {
         }
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         mPrefs = prefs
+        val password = ProxyPasswordStore.of(prefs)
+        mPassword = password
         mSettings = Settings(
             runCatching { Type.valueOf(prefs.getString(KEY_TYPE, Type.OFF.name)!!) }.getOrDefault(Type.OFF),
             prefs.getString(KEY_HOST, "") ?: "",
             prefs.getInt(KEY_PORT, 0),
             prefs.getString(KEY_USER, "") ?: "",
-            prefs.getString(KEY_PASSWORD, "") ?: "",
+            password.read(),
             prefs.getString(KEY_DPI_ARGS, "") ?: ""
         )
         mDefaultSelector = ProxySelector.getDefault()
@@ -145,9 +147,9 @@ object NetProxy {
             ?.putString(KEY_HOST, settings.host.trim())
             ?.putInt(KEY_PORT, settings.port)
             ?.putString(KEY_USER, settings.user)
-            ?.putString(KEY_PASSWORD, settings.password)
             ?.putString(KEY_DPI_ARGS, settings.dpiArgs)
             ?.apply()
+        mPassword?.write(settings.password)
         startDpiInBackground()
         version++
         AppLogger.i("$TAG saved, on=${settings.isOn} type=${settings.type}")
