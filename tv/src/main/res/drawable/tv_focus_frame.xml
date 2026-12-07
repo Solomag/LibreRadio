@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Remote focus frame drawn over a view that keeps its own background (the now playing panel). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/or_color_transparent" />
+            <stroke android:width="3dp" android:color="@color/tv_focus_stroke" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:drawable="@color/or_color_transparent" />
+</selector>

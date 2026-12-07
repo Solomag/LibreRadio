@@ -20,21 +20,31 @@
     android:layout_height="wrap_content"
     android:background="@color/or_color_primary">
 
-    <include
-        android:id="@+id/tv_current_radio_station_view"
-        layout="@layout/tv_current_radio_station_item"
+    <!-- The frame shows the remote's focus on the now playing panel: its own background is the
+         play / pause colour. Works on API 21, where a RelativeLayout has no foreground. -->
+    <FrameLayout
+        android:id="@+id/tv_current_radio_station_frame"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp"
         android:layout_marginTop="10dp"
         android:layout_toStartOf="@id/tv_settings_btn"
-        android:visibility="gone" />
+        android:addStatesFromChildren="true"
+        android:foreground="@drawable/tv_focus_frame">
+
+        <include
+            android:id="@+id/tv_current_radio_station_view"
+            layout="@layout/tv_current_radio_station_item"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <View
-        android:layout_below="@id/tv_current_radio_station_view"
+        android:layout_below="@id/tv_current_radio_station_frame"
         android:layout_marginStart="10dp"
-        android:layout_alignRight="@id/tv_current_radio_station_view"
+        android:layout_alignRight="@id/tv_current_radio_station_frame"
         android:layout_width="wrap_content"
         android:layout_height="1dp"
         android:background="@android:color/white"/>
@@ -43,7 +53,7 @@
         android:id="@+id/tv_list_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/tv_current_radio_station_view"
+        android:layout_below="@id/tv_current_radio_station_frame"
         android:paddingTop="5dp"
         android:layout_marginStart="10dp"
         android:layout_marginEnd="10dp"

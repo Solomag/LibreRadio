@@ -1015,15 +1015,15 @@ class OpenRadioPlayer(
                 updateStreamMetadata(toDisplayString(mContext, exception))
                 return
             }
-            if (mNumOfExceptions.getAndIncrement() <= MAX_EXCEPTIONS_COUNT) {
-                if (cause is UnrecognizedInputFormatException) {
-                    mListener.onHandledError(exception)
-                } else {
-                    // TODO:
-                    //prepareWithList(mIndex)
-                }
+            // A playlist page instead of a stream: the service plays the stream it lists.
+            if (mNumOfExceptions.getAndIncrement() <= MAX_EXCEPTIONS_COUNT &&
+                cause is UnrecognizedInputFormatException
+            ) {
+                mListener.onHandledError(exception)
                 return
             }
+            // Nothing retries other errors: the player has stopped, so say why instead of
+            // leaving "Buffering" on screen (a stuck HLS playlist, a broken stream).
             updateStreamMetadata(toDisplayString(mContext, exception))
         }
 
