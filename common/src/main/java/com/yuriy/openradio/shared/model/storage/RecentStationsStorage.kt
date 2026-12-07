@@ -56,6 +56,16 @@ class RecentStationsStorage(contextRef: WeakReference<Context>) : AbstractRadioS
         return true
     }
 
+    @Synchronized
+    override fun remove(radioStation: RadioStation) {
+        val copy = RadioStation.makeCopyInstance(radioStation)
+        copy.id = MediaId.normalizeFromSearchId(copy.id)
+        super.remove(copy)
+        if (mTopId == copy.id) {
+            mTopId = null
+        }
+    }
+
     companion object {
         private const val FILE_NAME = "RecentRadioStations"
         private const val MAX = 15

@@ -65,4 +65,42 @@ class BrowseTreeTest {
         assertEquals(plain, SearchQuery.decode(plain.encode()))
         assertEquals("jazz", SearchQuery("jazz").encode())
     }
+
+    /**
+     * Search answers fill the tree on the executor while playback drops Recent on the main thread:
+     * no ConcurrentModificationException, and a station shared with Favorites stays known.
+     */
+    @Test
+    fun concurrentChangesDoNotBreakTheTree() {
+        val t = tree("fav" to listOf("shared"), "recent" to listOf("shared"))
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val threads = (0 until 4).map { n ->
+            Thread {
+                try {
+                    repeat(2000) { i ->
+                        when (n) {
+                            0 -> t["q$i"] = BrowseTree.BrowseData(
+                                (0 until 20).map { item("s$n-$i-$it") }.toMutableList(), mutableSetOf()
+                            )
+                            1 -> {
+                                t.invalidate("recent")
+                                t["recent"] = BrowseTree.BrowseData(mutableListOf(item("shared")), mutableSetOf())
+                            }
+                            2 -> t.invalidate("q${i - 1}")
+                            else -> {
+                                t.getMediaItemsByMediaId("shared")
+                                t["fav"]?.forEach { it.mediaId }
+                            }
+                        }
+                    }
+                } catch (e: Throwable) {
+                    errors.add(e)
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertEquals(emptyList<Throwable>(), errors.toList())
+        assertEquals("shared", t.getMediaItemByMediaId("shared")?.mediaId)
+    }
 }

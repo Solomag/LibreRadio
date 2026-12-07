@@ -21,6 +21,7 @@ import com.yuriy.openradio.shared.model.ModelLayer
 import com.yuriy.openradio.shared.model.net.UrlLayer
 import com.yuriy.openradio.shared.model.storage.DeviceLocalsStorage
 import com.yuriy.openradio.shared.model.storage.FavoritesStorage
+import com.yuriy.openradio.shared.model.storage.RecentStationsStorage
 import com.yuriy.openradio.shared.model.storage.images.ImagesPersistenceLayer
 import com.yuriy.openradio.shared.model.storage.images.ImagesStore
 import com.yuriy.openradio.shared.utils.AppUtils
@@ -34,6 +35,7 @@ class RadioStationManagerLayerImpl(
     urlLayer: UrlLayer,
     private val mDeviceLocalsStorage: DeviceLocalsStorage,
     private val mFavoritesStorage: FavoritesStorage,
+    private val mRecentStorage: RecentStationsStorage,
     private val mImagesPersistenceLayer: ImagesPersistenceLayer,
     private val mListener: RadioStationManagerLayerListener
 ) : RadioStationManagerLayer {
@@ -109,6 +111,8 @@ class RadioStationManagerLayerImpl(
             if (radioStation.isInvalid().not()) {
                 context.contentResolver.delete(ImagesStore.getDeleteUri(mediaId), AppUtils.EMPTY_STRING, emptyArray())
                 mDeviceLocalsStorage.remove(radioStation)
+                // Recent would still list and play it.
+                mRecentStorage.remove(radioStation)
             }
             mListener.removeByMediaIdBundle(mediaId)
             mListener.notifyChildrenChangedBundle(MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST)

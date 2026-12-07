@@ -169,9 +169,11 @@ object DependencyRegistryCommon {
         val imagesDatabase = ImagesDatabase.getInstance(context)
         sImagesPersistenceLayer = ImagesPersistenceLayerImpl(context, downloader, imagesDatabase)
 
-        val listenerProxy = RadioStationManagerLayerListenerImpl()
+        val listenerProxy = sStationsListenerProxy
+        val recentStorage = RecentStationsStorage(contextRef)
         sRadioStationManagerLayer = RadioStationManagerLayerImpl(
-            modelLayer, urlLayer, sDeviceLocalsStorage, sFavoritesStorage, sImagesPersistenceLayer, listenerProxy
+            modelLayer, urlLayer, sDeviceLocalsStorage, sFavoritesStorage, recentStorage, sImagesPersistenceLayer,
+            listenerProxy
         )
         sLocationStorage = LocationStorage(contextRef)
         sNetworkSettingsStorage = NetworkSettingsStorage(contextRef)
@@ -195,7 +197,7 @@ object DependencyRegistryCommon {
             countriesCache,
             listenerProxy,
             sCastLayer,
-            RecentStationsStorage(contextRef),
+            recentStorage,
             listOf(kotlin.Pair(webRadioUrlLayer, webRadioModelLayer))
         )
 
@@ -287,14 +289,26 @@ object DependencyRegistryCommon {
         }
     }
 
+    private val sStationsListenerProxy = RadioStationManagerLayerListenerImpl()
+
+    /**
+     * The running service, told when own stations change so it drops its cached folders; null when it stops.
+     */
+    fun setStationsListener(listener: RadioStationManagerLayerListener?) {
+        sStationsListenerProxy.delegate = listener
+    }
+
     private class RadioStationManagerLayerListenerImpl : RadioStationManagerLayerListener {
 
-        override fun notifyChildrenChangedBundle(parentId: String) {
+        @Volatile
+        var delegate: RadioStationManagerLayerListener? = null
 
+        override fun notifyChildrenChangedBundle(parentId: String) {
+            delegate?.notifyChildrenChangedBundle(parentId)
         }
 
         override fun removeByMediaIdBundle(mediaId: String) {
-
+            delegate?.removeByMediaIdBundle(mediaId)
         }
     }
 }

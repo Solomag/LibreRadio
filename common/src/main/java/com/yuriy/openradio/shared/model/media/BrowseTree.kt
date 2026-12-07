@@ -18,6 +18,11 @@ package com.yuriy.openradio.shared.model.media
 
 import androidx.media3.common.MediaItem
 
+/**
+ * Folders and stations the service knows. Search answers fill it on the service's executor, playback and
+ * "notify children changed" change it on the main thread, so every method holds the tree's lock and
+ * lists leave it as copies.
+ */
 class BrowseTree {
 
     private val mMediaIdToChildren = mutableMapOf<String, MutableList<MediaItem>>()
@@ -25,76 +30,73 @@ class BrowseTree {
     private val mMediaIdToMediaItem = mutableMapOf<String, MediaItem>()
     private val mMediaIdToRadioStation = mutableMapOf<String, RadioStation>()
 
-    operator fun get(mediaId: String) = mMediaIdToChildren[mediaId]
+    /**
+     * A copy of the children of [mediaId], or null when the folder is not loaded.
+     */
+    @Synchronized
+    operator fun get(mediaId: String): List<MediaItem>? = mMediaIdToChildren[mediaId]?.let { ArrayList(it) }
 
+    @Synchronized
+    fun sizeOf(mediaId: String): Int = mMediaIdToChildren[mediaId]?.size ?: 0
+
+    @Synchronized
     operator fun set(mediaId: String, browseData: BrowseData) {
         mMediaIdToChildren[mediaId] = browseData.children
         mMediaIdToChildrenRadioStations[mediaId] = browseData.radioStations
-        browseData.children.forEach { mediaItem ->
-            run {
-                mMediaIdToMediaItem[mediaItem.mediaId] = mediaItem
-            }
-        }
-        browseData.radioStations.forEach { radioStation ->
-            run {
-                mMediaIdToRadioStation[radioStation.id] = radioStation
-            }
-        }
+        index(browseData)
     }
 
+    @Synchronized
     fun append(mediaId: String, browseData: BrowseData) {
         mMediaIdToChildren[mediaId]?.plusAssign(browseData.children)
         mMediaIdToChildrenRadioStations[mediaId]?.plusAssign(browseData.radioStations)
-        browseData.children.forEach { mediaItem ->
-            run {
-                mMediaIdToMediaItem[mediaItem.mediaId] = mediaItem
-            }
-        }
-        browseData.radioStations.forEach { radioStation ->
-            run {
-                mMediaIdToRadioStation[radioStation.id] = radioStation
-            }
-        }
+        index(browseData)
     }
 
+    private fun index(browseData: BrowseData) {
+        browseData.children.forEach { mMediaIdToMediaItem[it.mediaId] = it }
+        browseData.radioStations.forEach { mMediaIdToRadioStation[it.id] = it }
+    }
+
+    /**
+     * A copy of the folder [mediaId], or of the folder holding a station with this id; empty if none.
+     */
+    @Synchronized
     fun getMediaItemsByMediaId(mediaId: String): MutableList<MediaItem> {
-        // First search inside keys.
-        for (entry in mMediaIdToChildren.entries) {
-            if (entry.key == mediaId) {
-                return entry.value
-            }
-        }
-        // Then move to the children of each key.
-        for (entry in mMediaIdToChildren.entries) {
-            for (item in entry.value) {
-                if (item.mediaId == mediaId) {
-                    return entry.value
-                }
+        mMediaIdToChildren[mediaId]?.let { return ArrayList(it) }
+        for (children in mMediaIdToChildren.values) {
+            if (children.any { it.mediaId == mediaId }) {
+                return ArrayList(children)
             }
         }
         return mutableListOf()
     }
 
+    @Synchronized
     fun getMediaItemByMediaId(mediaId: String): MediaItem? {
         return mMediaIdToMediaItem[mediaId]
     }
 
+    @Synchronized
     fun getRadioStationByMediaId(mediaId: String) = mMediaIdToRadioStation[mediaId] ?: RadioStation.INVALID_INSTANCE
 
     /**
      * Forgets the children of [mediaId]. A station that is also a child of another folder stays known:
      * Recent and Favorites share stations, and dropping Recent must not make Favorites unplayable.
      */
+    @Synchronized
     fun invalidate(mediaId: String) {
-        mMediaIdToChildren.remove(mediaId)?.forEach { item ->
-            if (mMediaIdToChildren.values.none { list -> list.any { it.mediaId == item.mediaId } }) {
-                mMediaIdToMediaItem.remove(item.mediaId)
-            }
+        val items = mMediaIdToChildren.remove(mediaId)
+        if (!items.isNullOrEmpty()) {
+            val kept = HashSet<String>()
+            mMediaIdToChildren.values.forEach { list -> list.forEach { kept.add(it.mediaId) } }
+            items.forEach { if (it.mediaId !in kept) mMediaIdToMediaItem.remove(it.mediaId) }
         }
-        mMediaIdToChildrenRadioStations.remove(mediaId)?.forEach { rs ->
-            if (mMediaIdToChildrenRadioStations.values.none { set -> set.any { it.id == rs.id } }) {
-                mMediaIdToRadioStation.remove(rs.id)
-            }
+        val stations = mMediaIdToChildrenRadioStations.remove(mediaId)
+        if (!stations.isNullOrEmpty()) {
+            val kept = HashSet<String>()
+            mMediaIdToChildrenRadioStations.values.forEach { set -> set.forEach { kept.add(it.id) } }
+            stations.forEach { if (it.id !in kept) mMediaIdToRadioStation.remove(it.id) }
         }
     }
 
@@ -103,6 +105,7 @@ class BrowseTree {
      * An item the tree does not know is kept as sent when it can play ([canPlay]), dropped otherwise;
      * the start stays on the station that was picked, not on whatever slid into its place.
      */
+    @Synchronized
     fun resolvePlaylist(
         requested: List<MediaItem>,
         startIndex: Int,

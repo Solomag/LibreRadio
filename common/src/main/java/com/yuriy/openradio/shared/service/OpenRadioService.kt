@@ -49,6 +49,7 @@ import com.yuriy.openradio.shared.extentions.isEnded
 import com.yuriy.openradio.shared.extentions.isPlayEnabled
 import com.yuriy.openradio.shared.model.media.BrowseTree
 import com.yuriy.openradio.shared.model.media.MediaId
+import com.yuriy.openradio.shared.model.media.RadioStationManagerLayerListener
 import com.yuriy.openradio.shared.model.media.RadioStation
 import com.yuriy.openradio.shared.model.media.getStreamUrlFixed
 import com.yuriy.openradio.shared.model.media.isInvalid
@@ -188,6 +189,7 @@ class OpenRadioService : MediaLibraryService() {
             setActiveRS(mPresenter.getLastRadioStation())
         }
         registerReceivers()
+        DependencyRegistryCommon.setStationsListener(mStationsListener)
         // Home screen widget and quick settings tile follow the player.
         mPlayer.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
@@ -248,6 +250,7 @@ class OpenRadioService : MediaLibraryService() {
     override fun onDestroy() {
         super.onDestroy()
         AppLogger.i("$TAG on destroy")
+        DependencyRegistryCommon.setStationsListener(null)
         val state = com.yuriy.openradio.shared.widget.NowPlaying.load(applicationContext)
         com.yuriy.openradio.shared.widget.NowPlaying.publish(applicationContext, state.station, state.track, false)
         mUiScope.cancel("Cancel on destroy")
@@ -312,6 +315,26 @@ class OpenRadioService : MediaLibraryService() {
             val command =
                 if (mPresenter.isRadioStationFavorite(mActiveRS)) mFavoriteCommands[1] else mFavoriteCommands[0]
             mSession.setCustomLayout(listOf(command))
+        }
+    }
+
+    /**
+     * Own stations changed from any UI (legacy, TV, Auto, modern): drop every cached folder that may hold one,
+     * or a deleted station stays in the index and playable from Recent.
+     */
+    private val mStationsListener = object : RadioStationManagerLayerListener {
+
+        override fun notifyChildrenChangedBundle(parentId: String) {
+            mUiScope.launch { notifyChildrenChanged(parentId) }
+        }
+
+        override fun removeByMediaIdBundle(mediaId: String) {
+            mUiScope.launch {
+                for (folder in FOLDERS_WITH_OWN_STATIONS) {
+                    mBrowseTree.invalidate(folder)
+                    notifyChildrenChanged(folder)
+                }
+            }
         }
     }
 
@@ -1108,26 +1131,30 @@ class OpenRadioService : MediaLibraryService() {
                     override fun onResult(items: List<MediaItem>, radioStations: Set<RadioStation>, pageNumber: Int) {
 
                         if (items.isEmpty()) {
-                            future.set(action(mBrowseTree[parentId]?.size ?: 0))
+                            future.set(action(mBrowseTree.sizeOf(parentId)))
                             return
                         }
 
                         mExecutorService.submit {
-
-                            AppLogger.d("$TAG loaded [$pageNumber:${items.size}] for $parentId")
-                            if (pageNumber == 0) {
-                                mBrowseTree[parentId] =
-                                    BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
-                                mUiScope.launch { maybeCreateInitialPlaylist() }
-                            } else {
-                                position = mBrowseTree[parentId]?.size ?: 0
-                                mBrowseTree.append(
-                                    parentId,
-                                    BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
-                                )
+                            // submit() swallows exceptions: always complete the future, or the caller waits forever.
+                            try {
+                                AppLogger.d("$TAG loaded [$pageNumber:${items.size}] for $parentId")
+                                if (pageNumber == 0) {
+                                    mBrowseTree[parentId] =
+                                        BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
+                                    mUiScope.launch { maybeCreateInitialPlaylist() }
+                                } else {
+                                    position = mBrowseTree.sizeOf(parentId)
+                                    mBrowseTree.append(
+                                        parentId,
+                                        BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
+                                    )
+                                }
+                                future.set(action(position))
+                            } catch (e: Exception) {
+                                AppLogger.e("$TAG can't handle children of $parentId", e)
+                                future.setException(e)
                             }
-
-                            future.set(action(position))
                         }
                     }
                 }
@@ -1161,16 +1188,23 @@ class OpenRadioService : MediaLibraryService() {
                     override fun onResult(items: List<MediaItem>, radioStations: Set<RadioStation>, pageNumber: Int) {
 
                         mExecutorService.submit {
-
-                            mBrowseTree[query] = BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
-                            // Each random pick is its own query: keep only the latest batch, not one per tap.
-                            if (com.yuriy.openradio.shared.model.net.SearchQuery.decode(query).random != null) {
-                                mLastRandomQuery?.takeIf { it != query }?.let { mBrowseTree.invalidate(it) }
-                                mLastRandomQuery = query
+                            // submit() swallows exceptions: always complete the future, or the caller waits forever.
+                            try {
+                                mBrowseTree[query] =
+                                    BrowseTree.BrowseData(ArrayList(items), radioStations.toMutableSet())
+                                // Each random pick is its own query: keep only the latest batch, not one per tap.
+                                // A failed request (nothing came) keeps the previous batch: its station may be on air.
+                                if (items.isNotEmpty() &&
+                                    com.yuriy.openradio.shared.model.net.SearchQuery.decode(query).random != null
+                                ) {
+                                    mLastRandomQuery?.takeIf { it != query }?.let { mBrowseTree.invalidate(it) }
+                                    mLastRandomQuery = query
+                                }
+                                future.set(action(radioStations.size))
+                            } catch (e: Exception) {
+                                AppLogger.e("$TAG can't handle search result for $query", e)
+                                future.setException(e)
                             }
-                            val size = radioStations.size
-                            val result = action(size)
-                            future.set(result)
                         }
                     }
                 }
@@ -1236,6 +1270,12 @@ class OpenRadioService : MediaLibraryService() {
         const val CMD_UPDATE_SORT_IDS = "com.yuriy.openradio.COMMAND.UPDATE_SORT_IDS"
         const val CMD_CLEAR_CACHE = "com.yuriy.openradio.COMMAND.CLEAR_CACHE"
         const val CMD_MASTER_VOLUME_CHANGED = "com.yuriy.openradio.COMMAND.MASTER_VOLUME_CHANGED"
+        private val FOLDERS_WITH_OWN_STATIONS = listOf(
+            MediaId.MEDIA_ID_LOCAL_RADIO_STATIONS_LIST,
+            MediaId.MEDIA_ID_RECENT_LIST,
+            MediaId.MEDIA_ID_FAVORITES_LIST,
+            MediaId.MEDIA_ID_ROOT
+        )
         const val CMD_UPDATE_TREE = "com.yuriy.openradio.COMMAND.UPDATE_TREE"
 
         private lateinit var TAG: String
