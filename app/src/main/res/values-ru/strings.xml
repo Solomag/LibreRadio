@@ -2,15 +2,11 @@
 <resources>
     <string name="eq_label">Эквалайзер</string>
     <string name="update_check_menu">Проверить обновления</string>
-    <string name="compose_search_hint">Станции, жанры</string>
-    <string name="compose_empty">Здесь пока пусто</string>
     <string name="compose_now_playing">Сейчас играет</string>
-    <string name="compose_search_in">Поиск: %1$s</string>
     <string name="compose_reorder">Изменить порядок</string>
     <string name="compose_move_up">Выше</string>
     <string name="compose_move_down">Ниже</string>
     <string name="add_station_done">Станция добавлена</string>
-    <string name="compose_close_app">Закрыть Libre Radio</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_section_timer">Таймер сна</string>
@@ -23,7 +19,6 @@
     <string name="settings_section_playback">Воспроизведение</string>
     <string name="settings_last_station">Включать последнюю станцию при запуске</string>
     <string name="settings_bt_resume">Продолжать при переподключении того же Bluetooth-устройства</string>
-    <string name="settings_volume">Громкость плеера</string>
     <string name="settings_section_eq">Эквалайзер</string>
     <string name="settings_eq_open">Открыть эквалайзер</string>
     <string name="settings_eq_preset">Пресет</string>
@@ -45,7 +40,6 @@
     <string name="settings_buffer_start">Буфер для старта</string>
     <string name="settings_buffer_rebuffer">Буфер после остановки</string>
     <string name="settings_apply">Применить</string>
-    <string name="settings_defaults">По умолчанию</string>
     <string name="settings_saved">Сохранено</string>
     <string name="settings_section_backup">Резервная копия избранного</string>
     <string name="settings_export">Сохранить в файл</string>
@@ -91,15 +85,11 @@
     <string name="song_copied">Скопировано</string>
     <string name="player_timer_active">Выключится в %1$s</string>
     <string name="compose_drag">Перетащите, чтобы изменить порядок</string>
-    <string name="catalog_loading">Загрузка каталога станций… %d с</string>
     <string name="catalog_loading_slow">Каталог отвечает медленно… %d с</string>
     <string name="catalog_slow_hint">Станции берутся с radio-browser.info. Медленная связь, VPN или ограничения провайдера тормозят загрузку.</string>
     <string name="catalog_error">Каталог станций не ответил</string>
     <string name="catalog_error_hint">Дело не в станциях: список не удалось загрузить с radio-browser.info. Проверьте интернет или попробуйте VPN. Избранное и свои станции работают и без каталога.</string>
     <string name="catalog_retry">Повторить</string>
-    <string name="genres_sort">Сортировка</string>
-    <string name="genres_sort_by_count">Сначала крупные (по числу станций)</string>
-    <string name="genres_sort_by_name">По алфавиту</string>
     <string name="player_connecting">Подключение к станции… %d с</string>
     <string name="player_rebuffering">Звук прервался, подгружаю… %d с</string>
     <string name="player_buffering_explained">Буферизация: приложение заранее загружает несколько секунд звука, чтобы он не прерывался. Долго — значит связь со станцией медленная.</string>
@@ -115,9 +105,6 @@
     <string name="settings_buffer_custom">Свои значения</string>
     <string name="about_developer">Разработчик Libre Radio</string>
     <string name="check_not_working">Не подключается: станция не в сети или заблокирована для вас</string>
-    <string name="check_in_progress">Проверяю станции: осталось %d</string>
-    <string name="check_hidden">Скрыто неработающих у вас: %d</string>
-    <string name="check_all_hidden">Ни одна из %d станций здесь не работает в вашей сети с текущими настройками. В поиске они видны; проверку можно выключить в настройках.</string>
     <string name="settings_section_stations">Станции</string>
     <string name="settings_hide_failed">Скрывать неработающие станции</string>
     <string name="settings_hide_failed_desc">Приложение коротко подключается к каждой станции списка прямо с телефона. Неработающие у вас скрываются из списков, в поиске видны с пометкой. Результат хранится от суток до трёх.</string>
@@ -127,12 +114,9 @@
     <string name="settings_recheck_desc">Забыть результаты, например после смены сети или VPN</string>
     <string name="settings_recheck_started">Станции будут проверены заново</string>
     <string name="search_by_genre">Жанр</string>
-    <string name="search_by_country">Страна</string>
     <string name="search_genre_hint">Например: rock, jazz, news</string>
     <string name="check_cut_off">Обрывается в вашей сети: поможет прокси</string>
-    <string name="check_cut_off_info">Обрываются: %d (сеть режет зарубежные серверы; поможет прокси: Настройки → Сеть)</string>
     <string name="catalog_cut_off_hint">Каталог начал загружаться и оборвался: ваша сеть режет связь с его сервером в Германии. Поможет прокси (Настройки → Сеть → Прокси) или VPN. Избранное и свои станции работают и без каталога.</string>
-    <string name="check_cut_off_info_proxy">Обрываются: %d, даже через прокси</string>
     <string name="catalog_cut_off_proxy_hint">Каталог начал загружаться и оборвался, даже через прокси: этот прокси не обходит блокировку. Попробуйте другой (Настройки → Сеть → Прокси) или VPN. Избранное и свои станции работают и без каталога.</string>
     <string name="catalog_from_mirror_date">Сервер каталога не отвечает: копия от %s</string>
     <string name="catalog_from_mirror">Сервер каталога не отвечает: копия</string>
@@ -147,7 +131,7 @@
     <string name="search_all_countries">Все страны</string>
     <string name="search_all_genres">Все жанры</string>
     <string name="search_random">Случайная станция</string>
-    <string name="search_random_failed">Не удалось найти станцию. Попробуй ещё раз.</string>
+    <string name="search_random_failed">Не удалось найти станцию. Попробуйте ещё раз.</string>
     <string name="search_prompt">Введите название или выберите страну или жанр.</string>
     <string name="search_empty">Станции не найдены</string>
     <string name="search_empty_hint">Попробуйте другое название или снимите фильтр.</string>
@@ -170,12 +154,10 @@
     <string name="player_prev">Предыдущая станция</string>
     <string name="player_next">Следующая станция</string>
     <string name="player_stop">Остановить и закрыть</string>
-    <string name="nav_back">Назад</string>
     <string name="volume_down">Тише</string>
     <string name="volume_up">Громче</string>
     <string name="filter_country_desc">Страна: %s</string>
     <string name="filter_genre_desc">Жанр: %s</string>
-    <string name="search_load_more">Загружаем ещё…</string>
     <string name="lib_delete_station">Удалить «%s»</string>
     <string name="search_popular_in">Популярное: %1$s</string>
 </resources>
