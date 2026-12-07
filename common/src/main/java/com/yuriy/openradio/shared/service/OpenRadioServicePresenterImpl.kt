@@ -7,6 +7,7 @@ import com.yuriy.openradio.shared.model.eq.EqualizerLayer
 import com.yuriy.openradio.shared.model.media.Category
 import com.yuriy.openradio.shared.model.media.MediaId
 import com.yuriy.openradio.shared.model.media.RadioStation
+import com.yuriy.openradio.shared.model.media.isInvalid
 import com.yuriy.openradio.shared.model.media.RadioStationManagerLayerListener
 import com.yuriy.openradio.shared.model.media.item.MediaItemAllCategories
 import com.yuriy.openradio.shared.model.media.item.MediaItemBrowseCar
@@ -270,19 +271,35 @@ class OpenRadioServicePresenterImpl(
     }
 
     override fun getRecentStations(): List<RadioStation> {
-        return mRecentStorage.getAll().toList()
+        return mRecentStorage.getAll().filterNot { isDeletedOwn(it) }
     }
 
     override fun pushRecent(radioStation: RadioStation): Boolean {
+        if (isDeletedOwn(radioStation)) {
+            return false
+        }
         return mRecentStorage.push(radioStation)
     }
 
     override fun getLastRadioStation(): RadioStation {
-        return mLatestRadioStationStorage.get()
+        val station = mLatestRadioStationStorage.get()
+        return if (isDeletedOwn(station)) RadioStation.INVALID_INSTANCE else station
     }
 
     override fun setLastRadioStation(radioStation: RadioStation) {
+        if (isDeletedOwn(radioStation)) {
+            return
+        }
         mLatestRadioStationStorage.add(radioStation)
+    }
+
+    /**
+     * An own station the user deleted. It may still be on air (the player keeps it until another one is
+     * chosen), but it must not come back into Recent or be restored as the last station.
+     */
+    private fun isDeletedOwn(radioStation: RadioStation): Boolean {
+        return radioStation.isLocal && radioStation.isInvalid().not() &&
+                mDeviceLocalsStorage[radioStation.id].isInvalid()
     }
 
     override fun getCountryCode(): String {
