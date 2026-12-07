@@ -1,42 +1,41 @@
-Privacy Policy for Open Radio Android Application
+Privacy Policy for the Libre Radio Android application
 
-At Open Radio, we respect the privacy of our users and are committed to protecting their personal information.
-This Privacy Policy explains how we collect, use, and share information in connection with the Open Radio mobile
-application (the "App").
+Libre Radio is a free, ad-free and tracker-free internet radio player, a fork of Open Radio.
+It has no accounts, no analytics, no crash reporting and no servers of its own.
 
-Information We Collect.
-We collect certain information from you when you use the App, including:
+What stays on your device
+- Your favorites, recently played stations, your own stations, settings and station logos are stored only
+  on the device. You can export and import favorites as a file yourself.
+- Proxy settings: the proxy password is stored encrypted with a key of the Android Keystore
+  (Android 6.0 and newer).
 
-Coarse location: We may collect your approximate region to provide you with local radio stations.
-                 This information is only collected with your permission.
-Google Analytics: We use Google Analytics to monitor the performance of the App.
-                  Google Analytics collects information such as how often users access the App, what pages they visit
-                  when they do so, and what other sites they used prior to coming to the App.
-                  We use the information we get from Google Analytics only to improve the App.
-Internal Images: We store images associated with radio stations internally, in order to provide you with a visual
-                 representation of the radio station you are listening to.
+Location
+- The app uses your country to suggest local stations. It takes it from the mobile network, the SIM card
+  or the system language.
+- Only if you allow the location permission, the app reads your approximate location once to find the
+  country. Turning the location into a country is done by Android's geocoder, which on many phones is a
+  service of the phone's maker or Google. The location is not stored and not sent anywhere by the app.
 
-Information We Do Not Collect
-We do not collect any personal information such as your name, address, or phone number.
-We do not persist any information directly.
+Connections the app makes
+- The station catalogs: Community Radio Browser (radio-browser.info) and WebRadioDB. Your searches go to them.
+- The radio stations you play and the addresses of their logos.
+- GitHub (api.github.com and github.com) to check for and download updates; automatic checks can be
+  turned off in the settings.
+- A proxy you set up yourself, if any.
+These services see your IP address as with any internet connection; their own privacy policies apply.
 
-How We Use Information
-We use the information we collect from you to provide and improve the App.
-We may also use the information to communicate with you about the App or to offer you promotional offers.
-We do not share your information with any third-party vendors, except for Google Analytics.
+Google Cast
+- The standard phone builds include Google Cast, which uses Google Play services when you cast to a device.
+  The "foss" build has no Google Cast and no Google Play services.
 
-Data Security
-We take reasonable measures to help protect information about you from loss, theft, misuse, and unauthorized access,
-disclosure, alteration, and destruction.
+Children
+The app collects no personal information from anyone, children included.
 
-Children's Privacy
-The App is not intended for use by children under the age of 13. We do not knowingly collect personal information
-from children under the age of 13.
+Changes
+Changes to this policy are published in this file in the repository:
+https://github.com/Solomag/LibreRadio
 
-Changes to Our Privacy Policy
-We reserve the right to make changes to this Privacy Policy at any time. Any changes we make will be posted on this page.
+Contact
+Questions: https://github.com/Solomag/LibreRadio/issues
 
-Contact Us
-If you have any questions or concerns about our Privacy Policy, please contact us at chernyshov.yuriy@gmail.com.
-
-Last Updated: March 22, 2023
+Last updated: December 7, 2026
