@@ -219,11 +219,19 @@ class OpenRadioPlayer(
     }
 
     override fun replaceMediaItem(index: Int, mediaItem: MediaItem) {
-        mPlayer.replaceMediaItem(index, mediaItem)
+        replaceMediaItems(index, index + 1, mutableListOf(mediaItem))
     }
 
     override fun replaceMediaItems(fromIndex: Int, toIndex: Int, mediaItems: MutableList<MediaItem>) {
         mPlayer.replaceMediaItems(fromIndex, toIndex, mediaItems)
+        // Our copy is what a switch to another player (cast) starts from.
+        if (fromIndex in 0..mPlaylist.size) {
+            val end = min(toIndex, mPlaylist.size)
+            if (end > fromIndex) {
+                mPlaylist.subList(fromIndex, end).clear()
+            }
+            mPlaylist.addAll(fromIndex, mediaItems)
+        }
     }
 
     override fun release() {

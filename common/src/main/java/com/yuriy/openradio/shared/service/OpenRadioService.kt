@@ -73,7 +73,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TreeSet
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -361,41 +361,57 @@ class OpenRadioService : MediaLibraryService() {
      * playlist.
      */
     private fun handleUnrecognizedInputFormatException() {
-        val playlistUrl = mActiveRS.getStreamUrlFixed()
+        // The item that failed, not mActiveRS: that one changes only once a station plays,
+        // so for a freshly tapped playlist station it is still the previous station.
+        val item = mPlayer.currentMediaItem
+        val mediaId = item?.mediaId.orEmpty()
+        val playlistUrl = PlaylistFallback.playlistUrl(
+            mediaId, item?.localConfiguration?.uri?.toString(), mActiveRS.id, mActiveRS.getStreamUrlFixed()
+        )
         AnalyticsUtils.logMessage("UnrecognizedInputFormat:$playlistUrl")
         handleStopRequest()
+        if (playlistUrl.isEmpty()) {
+            AppLogger.e("HandleUnrecognizedInputFormatException with empty URL")
+            return
+        }
         mScope.launch(Dispatchers.IO) {
-            withTimeout(API_CALL_TIMEOUT_MS) {
-                if (playlistUrl.isEmpty()) {
-                    AppLogger.e("HandleUnrecognizedInputFormatException with empty URL")
-                    return@withTimeout
-                }
-                val urls = NetUtils.extractUrlsFromPlaylist(applicationContext, playlistUrl)
-                mUiScope.launch {
-                    // Silently clear last references and try to restart:
-                    handlePlayListUrlsExtracted(urls)
-                }
+            val urls = withTimeoutOrNull(API_CALL_TIMEOUT_MS) {
+                NetUtils.extractUrlsFromPlaylist(applicationContext, playlistUrl)
+            }
+            if (urls == null) {
+                AppLogger.e("$TAG playlist $playlistUrl not loaded in $API_CALL_TIMEOUT_MS ms")
+            }
+            mUiScope.launch {
+                // Silently clear last references and try to restart:
+                handlePlayListUrlsExtracted(mediaId, urls ?: emptyArray())
             }
         }
     }
 
     @UiThread
-    private fun handlePlayListUrlsExtracted(urls: Array<String>) {
-        if (urls.isEmpty()) {
+    private fun handlePlayListUrlsExtracted(mediaId: String, urls: Array<String>) {
+        val item = mPlayer.currentMediaItem
+        if (!PlaylistFallback.isStillCurrent(mediaId, item?.mediaId)) {
+            // Another station was chosen while the playlist was loading: leave it alone.
+            AppLogger.i("$TAG playlist of $mediaId extracted, but ${item?.mediaId} is current now")
+            return
+        }
+        // A failed download gives [""], not an empty array.
+        val streamUrl = PlaylistFallback.firstStreamUrl(urls)
+        if (streamUrl == null || item == null) {
             handleStopRequest()
             return
         }
-        if (mActiveRS.isInvalid()) {
-            handleStopRequest()
-            return
+        val newItem = item.buildUpon().setUri(streamUrl).build()
+        val index = mPlayer.currentMediaItemIndex
+        mPlayer.replaceMediaItem(index, newItem)
+        // A stopped player replaces by remove + add and its position slides to another item
+        // (seen on a phone: the previous station played instead of the new one).
+        if (mPlayer.currentMediaItemIndex != index) {
+            mPlayer.seekToDefaultPosition(index)
         }
-
-        mPlayer.currentMediaItem?.let {
-            val curIndx = mPlayer.currentMediaItemIndex
-            val newItem = it.buildUpon().setUri(urls[0]).build()
-            mPlayer.replaceMediaItem(curIndx, newItem)
-            handlePlayRequestUiThread()
-        }
+        AppLogger.i("$TAG playlist of $mediaId -> $streamUrl, now ${mPlayer.currentMediaItem?.mediaId}")
+        handlePlayRequestUiThread()
     }
 
     /**
