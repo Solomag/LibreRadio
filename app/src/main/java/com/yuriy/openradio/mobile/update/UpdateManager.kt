@@ -59,6 +59,7 @@ object UpdateManager {
     private const val TIMEOUT_MS = 15_000
     private val EDITIONS = listOf("legacy", "foss")
     private const val PHONE_PREFIX = "LibreRadio-"
+    private const val DEBUG_SUFFIX = ".debug"
 
     /**
      * Languages that read the Russian part of the release notes.
@@ -143,6 +144,14 @@ object UpdateManager {
      * a previously skipped version.
      */
     fun check(activity: Activity, manual: Boolean) {
+        if (!isUpdatable(activity.packageName)) {
+            // A release APK has another application ID: it would install beside this build, not over it.
+            AppLogger.i("$TAG debug build, no update check")
+            if (manual) {
+                toast(activity, activity.getString(R.string.update_check_failed))
+            }
+            return
+        }
         if (!mBusy.compareAndSet(false, true)) {
             return
         }
@@ -466,6 +475,11 @@ object UpdateManager {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "0"
     }
+
+    /**
+     * False for debug builds (application ID "….debug"): release APKs cannot update them.
+     */
+    internal fun isUpdatable(packageName: String): Boolean = !packageName.endsWith(DEBUG_SUFFIX)
 
     /**
      * The edition of an installed version name: "legacy" for "15.15.4-legacy" (and "-legacy-debug"),

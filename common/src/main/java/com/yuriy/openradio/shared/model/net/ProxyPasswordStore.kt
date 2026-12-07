@@ -53,14 +53,17 @@ class ProxyPasswordStore(private val prefs: Prefs, private val cipher: PasswordC
         return plain
     }
 
-    fun write(password: String) {
+    /**
+     * Saves [password]; false when it could not be encrypted, and the file then keeps the previous one.
+     */
+    fun write(password: String): Boolean {
         val sealed = if (cipher != null && password.isNotEmpty()) {
             try {
                 cipher.encrypt(password)
             } catch (e: Exception) {
                 // Never write plain text where the Keystore should work; leave the file as it is.
                 AppLogger.e("$TAG can't encrypt the proxy password, not saved", e)
-                return
+                return false
             }
         } else {
             null
@@ -74,6 +77,7 @@ class ProxyPasswordStore(private val prefs: Prefs, private val cipher: PasswordC
                 putString(KEY_PLAIN, password)
             }
         }
+        return true
     }
 
     /**

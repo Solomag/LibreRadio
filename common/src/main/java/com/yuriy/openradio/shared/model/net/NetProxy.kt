@@ -141,7 +141,16 @@ object NetProxy {
 
     fun save(context: Context, settings: Settings) {
         install(context)
+        val previousPassword = mSettings.password
         mSettings = settings
+        // The password could not be encrypted, so the file keeps the old one: use that now too, or the new
+        // one would work only until the next start.
+        if (mPassword?.write(settings.password) == false) {
+            mSettings = Settings(
+                settings.type, settings.host, settings.port, settings.user, previousPassword, settings.dpiArgs
+            )
+            AppLogger.e("$TAG new proxy password not saved, the previous one stays")
+        }
         mPrefs?.edit()
             ?.putString(KEY_TYPE, settings.type.name)
             ?.putString(KEY_HOST, settings.host.trim())
@@ -149,7 +158,6 @@ object NetProxy {
             ?.putString(KEY_USER, settings.user)
             ?.putString(KEY_DPI_ARGS, settings.dpiArgs)
             ?.apply()
-        mPassword?.write(settings.password)
         startDpiInBackground()
         version++
         AppLogger.i("$TAG saved, on=${settings.isOn} type=${settings.type}")

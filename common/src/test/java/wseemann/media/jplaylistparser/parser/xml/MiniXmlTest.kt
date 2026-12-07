@@ -3,6 +3,7 @@ package wseemann.media.jplaylistparser.parser.xml
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import wseemann.media.jplaylistparser.parser.asx.ASXPlaylistParser
 import wseemann.media.jplaylistparser.parser.xspf.XSPFPlaylistParser
@@ -85,5 +86,31 @@ class MiniXmlTest {
         XSPFPlaylistParser(1000).parse("http://x/p.xspf", xspf.byteInputStream(), playlist)
         assertEquals(listOf(s1, s2), playlist.playlistEntries.map { it[PlaylistEntry.URI] })
         assertFalse(playlist.playlistEntries[0][PlaylistEntry.PLAYLIST_METADATA].isNullOrEmpty())
+    }
+
+    @Test
+    fun declaredEncodingIsHonoured() {
+        val text = "<?xml version=\"1.0\" encoding=\"windows-1251\"?><asx><entry><title>Радио</title></entry></asx>"
+        val root = MiniXml.parse(MiniXml.read(text.toByteArray(charset("windows-1251")).inputStream())!!)!!
+        assertEquals("Радио", root.children[0].children[0].value)
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "<a>Ж</a>".toByteArray()
+        assertEquals("Ж", MiniXml.parse(MiniXml.read(bom.inputStream())!!)!!.value)
+        assertEquals("<a>Ж</a>", MiniXml.decodeBytes("<a>Ж</a>".toByteArray()))
+    }
+
+    @Test
+    fun unclosedQuoteStopsAtTheNextTag() {
+        val root = MiniXml.parse("<asx><entry a=\"x><ref href=\"$s1\"/></entry></asx>")!!
+        // The broken <entry ...> start tag becomes text; the <ref> after it is still read.
+        assertEquals(s1, root.childrenNamed("ref")[0].attribute("href"))
+        // An apostrophe in an unquoted value is plain text.
+        val ref = MiniXml.parse("<ref href=http://a/it's>x</ref>")!!
+        assertEquals("http://a/it's", ref.attribute("href"))
+        assertEquals("x", ref.value)
+        // Many unclosed quotes stay fast (was quadratic).
+        val bad = "<a>" + "<b c=\"".repeat(150_000) + "</a>"
+        val started = System.nanoTime()
+        MiniXml.parse(bad)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3000)
     }
 }

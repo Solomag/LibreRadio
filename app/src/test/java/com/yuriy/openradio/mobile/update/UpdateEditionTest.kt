@@ -37,4 +37,10 @@ class UpdateEditionTest {
         assertFalse(UpdateManager.isAssetOf(null, "LibreRadioAutomotive-15.15.4.apk"))
         assertFalse(UpdateManager.isAssetOf(null, "LibreRadio-15.15.4.apk.sha256"))
     }
+
+    @Test
+    fun debugBuildsAreNotUpdated() {
+        assertTrue(UpdateManager.isUpdatable("io.github.solomag.libreradio"))
+        assertFalse(UpdateManager.isUpdatable("io.github.solomag.libreradio.debug"))
+    }
 }

@@ -153,17 +153,24 @@ object MiniXml {
 
     /**
      * The index of the ">" closing a start tag that begins at [from], quotes respected; -1 if none.
+     * A quote opens only right after "=" (as in parseAttributes), so "it's" in an unquoted value is plain.
+     * A "<" ends the search even inside quotes (it may not appear there): an unclosed quote then costs a scan
+     * to the next "<", not to the end of the text, which kept parsing linear.
      */
     private fun findTagEnd(xml: String, from: Int): Int {
         var quote = 0.toChar()
+        var prev = 0.toChar()
         var i = from
         while (i < xml.length) {
             val c = xml[i]
             when {
-                quote != 0.toChar() -> if (c == quote) quote = 0.toChar()
-                c == '"' || c == '\'' -> quote = c
-                c == '>' -> return i
                 c == '<' -> return -1
+                quote != 0.toChar() -> if (c == quote) quote = 0.toChar()
+                (c == '"' || c == '\'') && prev == '=' -> quote = c
+                c == '>' -> return i
+            }
+            if (!c.isWhitespace()) {
+                prev = c
             }
             i++
         }
@@ -219,23 +226,42 @@ object MiniXml {
     }
 
     /**
-     * Reads [stream] as UTF-8, or null when it is longer than [MAX_CHARS].
+     * Reads [stream] in the encoding its byte order mark or XML declaration names (UTF-8 if none or unknown),
+     * or null when it is longer than [MAX_CHARS] bytes.
      */
     fun read(stream: java.io.InputStream): String? {
-        val reader = stream.bufferedReader()
-        val buffer = CharArray(8192)
-        val sb = StringBuilder()
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
         while (true) {
-            val count = reader.read(buffer)
+            val count = stream.read(buffer)
             if (count < 0) {
-                return sb.toString()
+                break
             }
-            sb.append(buffer, 0, count)
-            if (sb.length > MAX_CHARS) {
+            out.write(buffer, 0, count)
+            if (out.size() > MAX_CHARS) {
                 return null
             }
         }
+        return decodeBytes(out.toByteArray())
     }
+
+    /**
+     * [bytes] as text: a BOM wins, then encoding="..." of the XML declaration, then UTF-8.
+     */
+    fun decodeBytes(bytes: ByteArray): String {
+        fun startsWith(vararg b: Int) = bytes.size >= b.size && b.indices.all { bytes[it] == b[it].toByte() }
+        when {
+            startsWith(0xEF, 0xBB, 0xBF) -> return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+            startsWith(0xFE, 0xFF) -> return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+            startsWith(0xFF, 0xFE) -> return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        val head = String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1)
+        val name = DECLARED_ENCODING.find(head.substringBefore("?>"))?.groupValues?.get(2)
+        val charset = name?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() }
+        return String(bytes, charset ?: Charsets.UTF_8)
+    }
+
+    private val DECLARED_ENCODING = Regex("""^\s*<\?xml[^>]*?encoding\s*=\s*(["'])([A-Za-z0-9._:-]+)\1""")
 
     /**
      * Decodes the five XML entities and numeric references; anything else after "&" stays as it is.

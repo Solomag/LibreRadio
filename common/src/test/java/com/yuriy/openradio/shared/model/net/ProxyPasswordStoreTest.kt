@@ -88,5 +88,8 @@ class ProxyPasswordStoreTest {
         val broken = ProxyPasswordStore.PasswordCipher { throw IllegalStateException("no keystore") }
         assertEquals("old", ProxyPasswordStore(prefs, broken).read())
         assertEquals("old", prefs.map[ProxyPasswordStore.KEY_PLAIN])
+        assertFalse(ProxyPasswordStore(prefs, broken).write("new"))
+        assertEquals("old", prefs.map[ProxyPasswordStore.KEY_PLAIN])
+        assertTrue(ProxyPasswordStore(prefs, cipher).write("new"))
     }
 }

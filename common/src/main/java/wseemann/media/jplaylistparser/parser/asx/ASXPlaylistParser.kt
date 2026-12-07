@@ -59,8 +59,15 @@ class ASXPlaylistParser(timeout: Int) : AbstractParser(timeout) {
             if (child.name.equals(ENTRY_ELEMENT, ignoreCase = true)) {
                 buildPlaylistEntry(child.children, playlist)
             } else if (child.name.equals(ENTRYREF_ELEMENT, ignoreCase = true)) {
+                val depth = sEntryRefDepth.get() ?: 0
+                if (depth >= MAX_ENTRYREF_DEPTH) {
+                    // A playlist that refers to itself (or a long chain) would fetch forever.
+                    AppLogger.w("ASX ENTRYREF deeper than $MAX_ENTRYREF_DEPTH, skipped")
+                    continue
+                }
                 var conn: HttpURLConnection? = null
                 var inputStream: InputStream? = null
+                sEntryRefDepth.set(depth + 1)
                 try {
                     val href = child.attribute(HREF_ATTRIBUTE) ?: child.value
                     val url = URL(href.trim())
@@ -75,6 +82,7 @@ class ASXPlaylistParser(timeout: Int) : AbstractParser(timeout) {
                 } catch (e: Exception) {
                     AppLogger.e("ASX parse exception", e)
                 } finally {
+                    sEntryRefDepth.set(depth)
                     conn?.disconnect()
                     try {
                         inputStream?.close()
@@ -117,6 +125,12 @@ class ASXPlaylistParser(timeout: Int) : AbstractParser(timeout) {
 
     companion object {
         const val EXTENSION = ".asx"
+
+        /**
+         * How many ENTRYREF playlists may nest; the parse of a referenced playlist runs on the same thread.
+         */
+        const val MAX_ENTRYREF_DEPTH = 4
+        private val sEntryRefDepth = ThreadLocal<Int>()
         private const val ENTRY_ELEMENT = "ENTRY"
         private const val ENTRYREF_ELEMENT = "ENTRYREF"
         private const val REF_ELEMENT = "REF"
