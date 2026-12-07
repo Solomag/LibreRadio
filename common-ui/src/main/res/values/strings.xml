@@ -43,7 +43,6 @@
     <string name="playback_buffer_after_rebuffer_description">Duration of media that must be buffered for playback to resume after a re-buffer, in milliseconds</string>
     <string name="restore_default">Restore Default</string>
     <string name="file_storage">File Storage</string>
-    <string name="can_not_play_station">Can not play Station</string>
     <string name="error_loading_media">Error Loading Media</string>
     <string name="app_settings_title">Settings</string>
     <string name="stream_buffering_label">@string/buffering</string>
@@ -91,8 +90,6 @@
     <string name="time_lbl">Time</string>
     <string name="use_mobile_network">Use Mobile network</string>
     <string name="empty_search_msg">Empty Search Query</string>
-    <item type="id" name="imageUpdated" />
-    <item type="id" name="imageId" />
     <string name="success">Success</string>
     <string name="failure">Failure</string>
     <string name="backup_saved_downloads">Saved to Downloads: %1$s</string>

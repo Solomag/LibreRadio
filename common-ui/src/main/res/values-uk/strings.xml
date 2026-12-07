@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Скільки треба набрати в буфер, щоб продовжити після зупинки, у мілісекундах</string>
     <string name="restore_default">За замовчуванням</string>
     <string name="file_storage">Резервна копія</string>
-    <string name="can_not_play_station">Не вдається ввімкнути станцію</string>
     <string name="error_loading_media">Помилка завантаження</string>
     <string name="app_settings_title">Налаштування</string>
     <string name="stream_buffering_descr">Зміни застосуються під час наступного запуску станції\nДіапазон %1$d–%2$d мс\n(від %3$d с до %4$d хв)</string>

@@ -42,11 +42,6 @@
 
         <!-- The launcher activity is declared per edition: src/legacy and src/modern. -->
 
-        <!-- Points to searchable activity so the whole app can invoke search. -->
-        <meta-data
-            android:name="android.app.default_searchable"
-            android:value=".MainActivity" />
-
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

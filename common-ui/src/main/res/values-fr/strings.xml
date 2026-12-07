@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Tampon nécessaire pour reprendre après une coupure, en millisecondes</string>
     <string name="restore_default">Par défaut</string>
     <string name="file_storage">Sauvegarde</string>
-    <string name="can_not_play_station">Impossible de lire la station</string>
     <string name="error_loading_media">Erreur de chargement</string>
     <string name="app_settings_title">Paramètres</string>
     <string name="stream_buffering_descr">Appliqué au prochain démarrage d’une station\nPlage %1$d–%2$d ms\n(de %3$d s à %4$d min)</string>

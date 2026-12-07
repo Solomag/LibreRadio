@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Buffer necessario per riprendere dopo un’interruzione, in millisecondi</string>
     <string name="restore_default">Predefiniti</string>
     <string name="file_storage">Backup</string>
-    <string name="can_not_play_station">Impossibile riprodurre la stazione</string>
     <string name="error_loading_media">Errore di caricamento</string>
     <string name="app_settings_title">Impostazioni</string>
     <string name="stream_buffering_descr">Vale dal prossimo avvio di una stazione\nIntervallo %1$d–%2$d ms\n(da %3$d s a %4$d min)</string>

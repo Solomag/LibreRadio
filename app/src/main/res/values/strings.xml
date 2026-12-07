@@ -17,15 +17,11 @@
 <resources>
     <string name="eq_label">Equalizer</string>
     <string name="update_check_menu">Check for updates</string>
-    <string name="compose_search_hint">Search stations, genres</string>
-    <string name="compose_empty">Nothing here yet</string>
     <string name="compose_now_playing">Now playing</string>
-    <string name="compose_search_in">Search in %1$s</string>
     <string name="compose_reorder">Change order</string>
     <string name="compose_move_up">Move up</string>
     <string name="compose_move_down">Move down</string>
     <string name="add_station_done">Station added</string>
-    <string name="compose_close_app">Close Libre Radio</string>
 
     <!-- Compose settings screen -->
     <string name="settings_title">Settings</string>
@@ -39,7 +35,6 @@
     <string name="settings_section_playback">Playback</string>
     <string name="settings_last_station">Play the last station on start</string>
     <string name="settings_bt_resume">Resume when the same Bluetooth device reconnects</string>
-    <string name="settings_volume">Player volume</string>
     <string name="settings_section_eq">Equalizer</string>
     <string name="settings_eq_open">Open equalizer</string>
     <string name="settings_eq_preset">Preset</string>
@@ -61,7 +56,6 @@
     <string name="settings_buffer_start">Buffer to start playback</string>
     <string name="settings_buffer_rebuffer">Buffer to resume after a stall</string>
     <string name="settings_apply">Apply</string>
-    <string name="settings_defaults">Defaults</string>
     <string name="settings_saved">Saved</string>
     <string name="settings_section_backup">Favorites backup</string>
     <string name="settings_export">Export to a file</string>
@@ -108,15 +102,11 @@
     <string name="song_copied">Copied</string>
     <string name="player_timer_active">Sleep at %1$s</string>
     <string name="compose_drag">Drag to reorder</string>
-    <string name="catalog_loading">Loading the station catalog… %d s</string>
     <string name="catalog_loading_slow">The catalog is slow to answer… %d s</string>
     <string name="catalog_slow_hint">Stations come from radio-browser.info. A slow connection, VPN or provider limits slow it down.</string>
     <string name="catalog_error">The station catalog did not answer</string>
     <string name="catalog_error_hint">This is not about the stations: the list could not be loaded from radio-browser.info. Check the connection or try a VPN. Favorites and your own stations work without it.</string>
     <string name="catalog_retry">Retry</string>
-    <string name="genres_sort">Sort</string>
-    <string name="genres_sort_by_count">Most stations first</string>
-    <string name="genres_sort_by_name">By name (A–Z)</string>
     <string name="player_connecting">Connecting to the station… %d s</string>
     <string name="player_rebuffering">Sound stalled, reloading… %d s</string>
     <string name="player_buffering_explained">Buffering: a few seconds of sound are loaded ahead, so it does not cut out. A long wait means a slow link to the station.</string>
@@ -132,9 +122,6 @@
     <string name="settings_buffer_custom">Custom values</string>
     <string name="about_developer">Libre Radio developer</string>
     <string name="check_not_working">Does not connect: the station is offline or blocked for you</string>
-    <string name="check_in_progress">Checking stations: %d left</string>
-    <string name="check_hidden">Hidden as not playing here: %d</string>
-    <string name="check_all_hidden">None of the %d stations here plays on your network with the current settings. Search still shows them; the check can be turned off in Settings.</string>
     <string name="settings_section_stations">Stations</string>
     <string name="settings_hide_failed">Hide stations that do not play</string>
     <string name="settings_hide_failed_desc">The app briefly connects to each station of a list on this phone. Those that do not play here are hidden from lists; search shows them, marked. Results are kept for a day or three.</string>
@@ -144,12 +131,9 @@
     <string name="settings_recheck_desc">Forget the results, for example after changing network or VPN</string>
     <string name="settings_recheck_started">Stations will be checked again</string>
     <string name="search_by_genre">Genre</string>
-    <string name="search_by_country">Country</string>
     <string name="search_genre_hint">For example: rock, jazz, news</string>
     <string name="check_cut_off">Cuts out on your network: a proxy helps</string>
-    <string name="check_cut_off_info">Break off: %d (the network cuts foreign servers; a proxy helps: Settings → Network)</string>
     <string name="catalog_cut_off_hint">The catalog started to load and broke off: your network cuts the connection to its server in Germany. A proxy (Settings → Network → Proxy) or a VPN helps. Favorites and your own stations work without it.</string>
-    <string name="check_cut_off_info_proxy">Break off: %d, even through the proxy</string>
     <string name="catalog_cut_off_proxy_hint">The catalog started to load and broke off, even through the proxy: this proxy does not get past the block. Try another one (Settings → Network → Proxy) or a VPN. Favorites and your own stations work without it.</string>
     <string name="catalog_from_mirror_date">The catalog server does not answer: its copy of %s</string>
     <string name="catalog_from_mirror">The catalog server does not answer: its copy</string>
@@ -187,12 +171,10 @@
     <string name="player_prev">Previous station</string>
     <string name="player_next">Next station</string>
     <string name="player_stop">Stop playback and close</string>
-    <string name="nav_back">Back</string>
     <string name="volume_down">Volume down</string>
     <string name="volume_up">Volume up</string>
     <string name="filter_country_desc">Country: %s</string>
     <string name="filter_genre_desc">Genre: %s</string>
-    <string name="search_load_more">Loading more…</string>
     <string name="lib_delete_station">Remove %s</string>
     <string name="search_popular_in">Popular in %1$s</string>
 </resources>

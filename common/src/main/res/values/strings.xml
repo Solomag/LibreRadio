@@ -21,7 +21,6 @@
     <string name="ok_label">OK</string>
     <string name="buffering">Buffering</string>
     <string name="network">Network</string>
-    <string name="source">Source</string>
     <string name="source_semicolon">Source:</string>
     <string name="buffering_infinite">Buffering…</string>
     <string name="no_network_connection_toast">No network connection found</string>
@@ -39,7 +38,6 @@
     <string name="all_categories_title">Categories</string>
     <string name="countries_list_title">Countries</string>
     <string name="local_radio_stations_list_title">Locals</string>
-    <string name="no_search_results">No search results</string>
     <string name="search_label">Search</string>
     <string name="cancel_label">Cancel</string>
     <string name="storage_permission_proposed">Storage permission is optional and is needed to get access to icon associated with Radio Station</string>
@@ -51,19 +49,8 @@
     <string name="media_description_default">Live stream</string>
     <string name="location_access_proposed">Location access is optional to display radio stations of a country.</string>
     <!-- Allowed caller template -->
-    <string name="allowed_caller_log">
-        Caller has a valid certificate, but its package doesn\'t match any expected package for the
-        given certificate. To allow this caller, add the following to the allowed callers list:\n
-        <![CDATA[
-        <signature name=\"%1$s\" package=\"%2$s\">\n\t<key>%3$s</key>\n</signature>\n
-        ]]>
-    </string>
     <string name="default_country_use_location">Use Location</string>
     <string name="mobile_network_disabled">Mobile network is disabled</string>
-    <string name="notif_close_app_label">Close Libre Radio</string>
-    <!-- Notification Channel -->
-    <string name="notification_channel">Now Playing</string>
-    <string name="notification_channel_description">Shows what music is currently playing on Libre Radio</string>
     <string name="recent_list_title">Recent</string>
     <string name="media_stream_no_internet">No internet connection</string>
     <string name="media_stream_no_answer">The station server does not answer</string>

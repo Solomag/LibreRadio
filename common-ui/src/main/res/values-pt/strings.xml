@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Buffer necessário para retomar após uma pausa, em milissegundos</string>
     <string name="restore_default">Padrão</string>
     <string name="file_storage">Backup</string>
-    <string name="can_not_play_station">Não foi possível tocar a estação</string>
     <string name="error_loading_media">Erro ao carregar</string>
     <string name="app_settings_title">Configurações</string>
     <string name="stream_buffering_descr">Vale a partir da próxima estação\nIntervalo %1$d–%2$d ms\n(de %3$d s a %4$d min)</string>

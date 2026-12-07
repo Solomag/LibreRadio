@@ -4,7 +4,6 @@
     <string name="ok_label">OK</string>
     <string name="buffering">Pufferung</string>
     <string name="network">Netzwerk</string>
-    <string name="source">Quelle</string>
     <string name="source_semicolon">Quelle:</string>
     <string name="buffering_infinite">Puffern…</string>
     <string name="no_network_connection_toast">Keine Netzwerkverbindung</string>
@@ -22,7 +21,6 @@
     <string name="all_categories_title">Genres</string>
     <string name="countries_list_title">Länder</string>
     <string name="local_radio_stations_list_title">Eigene Sender</string>
-    <string name="no_search_results">Keine Ergebnisse</string>
     <string name="search_label">Suche</string>
     <string name="cancel_label">Abbrechen</string>
     <string name="storage_permission_proposed">Der Speicherzugriff ist optional und nur für Senderbilder nötig</string>
@@ -35,9 +33,6 @@
     <string name="location_access_proposed">Der Standortzugriff ist optional und dient nur dazu, Sender deines Landes zu zeigen.</string>
     <string name="default_country_use_location">Nach Standort</string>
     <string name="mobile_network_disabled">Mobile Daten sind in den Einstellungen aus</string>
-    <string name="notif_close_app_label">Libre Radio beenden</string>
-    <string name="notification_channel">Läuft gerade</string>
-    <string name="notification_channel_description">Zeigt, was gerade in Libre Radio läuft</string>
     <string name="recent_list_title">Zuletzt gehört</string>
     <string name="media_stream_no_internet">Keine Internetverbindung</string>
     <string name="media_stream_no_answer">Der Server des Senders antwortet nicht</string>

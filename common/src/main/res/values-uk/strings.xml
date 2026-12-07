@@ -4,7 +4,6 @@
     <string name="ok_label">OK</string>
     <string name="buffering">Буферизація</string>
     <string name="network">Мережа</string>
-    <string name="source">Джерело</string>
     <string name="source_semicolon">Джерело:</string>
     <string name="buffering_infinite">Буферизація…</string>
     <string name="no_network_connection_toast">Немає з’єднання з мережею</string>
@@ -22,7 +21,6 @@
     <string name="all_categories_title">Жанри</string>
     <string name="countries_list_title">Країни</string>
     <string name="local_radio_stations_list_title">Власні станції</string>
-    <string name="no_search_results">Нічого не знайдено</string>
     <string name="search_label">Пошук</string>
     <string name="cancel_label">Скасувати</string>
     <string name="storage_permission_proposed">Доступ до сховища необов’язковий і потрібен лише для зображень станцій</string>
@@ -35,9 +33,6 @@
     <string name="location_access_proposed">Доступ до місцезнаходження необов’язковий: він потрібен, щоб показати станції вашої країни.</string>
     <string name="default_country_use_location">За місцезнаходженням</string>
     <string name="mobile_network_disabled">Мобільну мережу вимкнено в налаштуваннях</string>
-    <string name="notif_close_app_label">Закрити Libre Radio</string>
-    <string name="notification_channel">Зараз грає</string>
-    <string name="notification_channel_description">Показує, що зараз грає в Libre Radio</string>
     <string name="recent_list_title">Нещодавні</string>
     <string name="media_stream_no_internet">Немає підключення до інтернету</string>
     <string name="media_stream_no_answer">Сервер станції не відповідає</string>

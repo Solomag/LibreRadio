@@ -4,7 +4,6 @@
     <string name="ok_label">OK</string>
     <string name="buffering">Buforowanie</string>
     <string name="network">Sieć</string>
-    <string name="source">Źródło</string>
     <string name="source_semicolon">Źródło:</string>
     <string name="buffering_infinite">Buforowanie…</string>
     <string name="no_network_connection_toast">Brak połączenia z siecią</string>
@@ -22,7 +21,6 @@
     <string name="all_categories_title">Gatunki</string>
     <string name="countries_list_title">Kraje</string>
     <string name="local_radio_stations_list_title">Moje stacje</string>
-    <string name="no_search_results">Brak wyników</string>
     <string name="search_label">Szukaj</string>
     <string name="cancel_label">Anuluj</string>
     <string name="storage_permission_proposed">Dostęp do pamięci jest opcjonalny i służy tylko do obrazków stacji</string>
@@ -35,9 +33,6 @@
     <string name="location_access_proposed">Lokalizacja jest opcjonalna: służy do pokazania stacji twojego kraju.</string>
     <string name="default_country_use_location">Według lokalizacji</string>
     <string name="mobile_network_disabled">Dane komórkowe są wyłączone w ustawieniach</string>
-    <string name="notif_close_app_label">Zamknij Libre Radio</string>
-    <string name="notification_channel">Teraz gra</string>
-    <string name="notification_channel_description">Pokazuje, co gra w Libre Radio</string>
     <string name="recent_list_title">Ostatnie</string>
     <string name="media_stream_no_internet">Brak połączenia z internetem</string>
     <string name="media_stream_no_answer">Serwer stacji nie odpowiada</string>

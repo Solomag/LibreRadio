@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Bafer potreban za nastavak posle prekida, u milisekundama</string>
     <string name="restore_default">Podrazumevano</string>
     <string name="file_storage">Rezervna kopija</string>
-    <string name="can_not_play_station">Stanica ne može da se pusti</string>
     <string name="error_loading_media">Greška pri učitavanju</string>
     <string name="app_settings_title">Podešavanja</string>
     <string name="stream_buffering_descr">Važi od sledećeg pokretanja stanice\nOpseg %1$d–%2$d ms\n(od %3$d s do %4$d min)</string>

@@ -25,7 +25,6 @@
     <string name="playback_buffer_after_rebuffer_description">Puffer, der nach einer Unterbrechung zum Fortsetzen nötig ist, in Millisekunden</string>
     <string name="restore_default">Standard</string>
     <string name="file_storage">Sicherung</string>
-    <string name="can_not_play_station">Sender kann nicht gespielt werden</string>
     <string name="error_loading_media">Fehler beim Laden</string>
     <string name="app_settings_title">Einstellungen</string>
     <string name="stream_buffering_descr">Gilt ab dem nächsten Senderstart\nBereich %1$d–%2$d ms\n(%3$d s bis %4$d min)</string>
