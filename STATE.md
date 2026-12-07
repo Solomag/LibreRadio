@@ -1,9 +1,8 @@
 # Libre Radio — состояние
 
 Форк Open Radio для Android. Репозиторий Solomag/LibreRadio, ветка master.
-Выпущена: **15.15.3** (versionCode 795×10+flavor), 2026-12-07. Тег v15.15.3 = 90be8f9, origin/master = 6e10d65.
-Локально, НЕ запушено: b9f6af3 (правки после приёмки 15.15.3), все коммиты 15.15.4 (ниже) и коммит «Release 15.16.0» (versionName 15.16.0, VERSION_CODE 796; решение пользователя 2026-12-07: «версию можно поднять до 15.16.0»). Push и GitHub-релиз — отдельное «да».
-- Ветки: влитые локальные feat/mobile-library-search, feat/region-suggestions, fix/acceptance-15.15.0, fix/settings-equalizer-page удалены (2026-12-07). `origin/catalog` НЕ трогать и не вливать: отдельная история, её пишет бот `.github/workflows/catalog-mirror.yml` (зеркало каталога).
+Выпущена: **15.16.0** (versionCode 796×10+flavor), 2026-12-07. Тег v15.16.0 = 75fc739, origin/master = 6aa490e. Релиз https://github.com/Solomag/LibreRadio/releases/tag/v15.16.0 — Latest, 5 APK (с foss), размеры совпадают с локальными сборками. Опубликовала сессия-координатор по слову пользователя; приёмка Sonnet — без багов (TV-рамка не проверена на API 21). В 15.16.0 вошли все правки 15.15.4 (ниже), исправление плейлистов и TV/Auto-правки.
+- Ветки: влитые feat/mobile-library-search, feat/region-suggestions, fix/acceptance-15.15.0, fix/settings-equalizer-page удалены (2026-12-07), fix/settings-equalizer-page — и на GitHub. `origin/catalog` НЕ трогать и не вливать: отдельная история, её пишет бот `.github/workflows/catalog-mirror.yml` (зеркало каталога).
 
 ## Сборки
 - 5 APK: phone modern (Compose), legacy (Android 4.2+), **foss** (modern без Google Cast и Play services, versionCode ×10+1, имя `-foss`), TV, Automotive. applicationId у всех `io.github.solomag.libreradio`.
@@ -41,7 +40,7 @@
 - Строки нового интерфейса переведены на все 10 языков (en, ru, de, es, fr, it, pl, pt, uk, sr-Latn) в 15.15.4.
 - Не проверено на устройстве: экран ошибки сети с «Повторить»; «Вверх/Вниз» для TalkBack; экраны «Добавить станцию»/«Настройки» с клавиатурой.
 
-## 15.15.4 — сделано локально по решениям пользователя (2026-12-07), НЕ выпущено
+## 15.15.4 — сделано по решениям пользователя (2026-12-07), выпущено в 15.16.0
 Отчёт: `design-drafts/2026-12-07-repo-review.md`. Коммиты (b9f6af3..):
 - 8ee4f48 ImagesProvider (п.2); b843eaf BrowseTree потокобезопасен, future всегда завершается, Недавние во всех интерфейсах (п.3, 4); 4ff874b случайная станция и кэш (п.7); 1686117 пароль прокси в Keystore; 09a0563 POLICY под Libre Radio, DELETE_ACCOUNT.md удалён (п.1); 6091a0c MiniXml вместо jdom2, лишние зависимости убраны, androidx multidex, Jetifier выкл., авто VERSION_CODE убран, CI с тестами (п.8); 4e9a8d8 кнопка Sponsor убрана; 9987111 foss + debug-ключ; 5f776cb переводы (п.5); 2d07373 неиспользуемые ресурсы (п.9); efdf46d удалённая своя станция не возвращается после перезапуска; 270c95b правки ревью (кодировка XML, медленный разбор битых тегов, глубина ENTRYREF, сбой шифрования пароля, нет обновлений в debug).
 - /code-review: 5 замечаний исправлены, повторный проход — 0. Юнит-тесты: 100, все зелёные. 5 release APK собраны, подписаны релизным ключом.
@@ -70,8 +69,7 @@
 - foss и modern намеренно с одним versionCode (7951): между изданиями можно переходить без «понижения версии».
 
 ## Ждёт решения пользователя
-- Выпуск 15.16.0: пользователь сказал «Как соберёт, пушь и выпускай 15.16.0», но авто-режим сессии запретил `git push` — пуш, тег и релиз не сделаны. Готово: коммит 75fc739 «Release 15.16.0», 5 release APK (подписаны `17a9f78b…`, versionCode 7960–7963), приёмка Sonnet без багов (TV-рамка не проверена на API 21), заметки `design-drafts/2026-12-07-release-notes-15.16.0.md`. Осталось: `git push origin master`, `git tag v15.16.0 75fc739 && git push origin v15.16.0`, `gh release create v15.16.0 --target master --title "Libre Radio 15.16.0" --notes-file design-drafts/2026-12-07-release-notes-15.16.0.md` + 5 APK из `app/build/outputs/apk/{modern,legacy,foss}/release/`, `tv/…/release/`, `automotive/…/release/`; проверить Latest и скачивание.
-- `git push origin --delete fix/settings-equalizer-page` — пользователь сказал «Удаляй», но авто-режим сессии запретил удаление на GitHub: выполнить самому пользователю (ветка полностью влита в master).
+- Ничего. (Заметки 15.16.0: `design-drafts/2026-12-07-release-notes-15.16.0.md`.)
 
 ## Известное
 - Плейлист прошлой станции — ИСПРАВЛЕНО (2026-12-07, по слову пользователя): разбор плейлиста при ошибке ExoPlayer (`OpenRadioService.handleUnrecognizedInputFormatException`) брал `mActiveRS` (он меняется, только когда станция заиграла) → читался плейлист прошлой станции. Теперь адрес берётся у элемента, который упал (`PlaylistFallback`), и подставляется, только если этот элемент ещё текущий. Вторая половина: `replaceMediaItem` в остановленном плеере сдвигал позицию на другой элемент — после замены позиция возвращается. Заодно: пустой адрес от неудачной загрузки не подставляется; таймаут загрузки плейлиста больше не тихий; `OpenRadioPlayer.replaceMediaItems` обновляет свой `mPlaylist`. Палас: после T-direct нажат T-self (ASX) → играет T-self (`design-drafts/2026-12-07-playlist-fallback-own-station.png`). Ожидание ~50–60 с до разбора плейлиста тоже убрано: `StreamLoadErrorPolicy` не повторяет `UnrecognizedInputFormatException` (те же байты придут снова) — Палас: от нажатия до звука ~4 с (`…-playlist-fast-fallback.png`); сетевые обрывы и битые кадры по-прежнему повторяются.
