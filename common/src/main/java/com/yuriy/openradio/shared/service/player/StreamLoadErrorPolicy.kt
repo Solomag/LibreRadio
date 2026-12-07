@@ -19,6 +19,7 @@ package com.yuriy.openradio.shared.service.player
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 
@@ -34,6 +35,9 @@ class StreamLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val error = loadErrorInfo.exception
+        if (isRetryUseless(error)) {
+            return C.TIME_UNSET
+        }
         if (error is HttpDataSource.InvalidResponseCodeException &&
             (error.responseCode == 403 || error.responseCode == 404 || error.responseCode == 410)
         ) {
@@ -48,6 +52,13 @@ class StreamLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
     }
 
     companion object {
+
+        /**
+         * Not a stream the player can read (a playlist page, HTML): the same bytes come again on every
+         * attempt, so fail at once and let the service read it as a playlist, instead of ~50 s of retries.
+         */
+        fun isRetryUseless(error: Throwable): Boolean = error is UnrecognizedInputFormatException
+
         private const val RETRIES = 12
         private const val MAX_DELAY_MS = 5_000L
         private const val DEAD_STATION_ATTEMPTS = 3
