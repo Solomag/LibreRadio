@@ -53,6 +53,10 @@ object ImagesStore {
 
     private const val QUERY_PARAM_URL = "url"
 
+    private const val QUERY_PARAM_SIG = "sig"
+
+    private val signer = ImageUriSigner()
+
     fun getDeleteUri(id: String): Uri {
         return AUTHORITY_URI.buildUpon()
             .appendPath(PATH_DELETE)
@@ -66,7 +70,15 @@ object ImagesStore {
             .authority(AUTHORITY)
             .appendQueryParameter(QUERY_PARAM_ID, id)
             .appendQueryParameter(QUERY_PARAM_URL, Uri.encode(url))
+            .appendQueryParameter(QUERY_PARAM_SIG, signer.sign(id, url))
             .build()
+    }
+
+    /**
+     * True when [uri] was built by [buildImageUri] in this process, so its url may be downloaded.
+     */
+    fun isSigned(uri: Uri): Boolean {
+        return signer.isValid(getId(uri), getImageUrl(uri), uri.getQueryParameter(QUERY_PARAM_SIG))
     }
 
     fun getId(uri: Uri): String {

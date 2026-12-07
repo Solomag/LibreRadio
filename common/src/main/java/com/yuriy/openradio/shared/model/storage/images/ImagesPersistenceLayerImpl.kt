@@ -72,6 +72,11 @@ class ImagesPersistenceLayerImpl(
         }
         if (bytes.isEmpty()) {
             AppLogger.w("$TAG no bytes available for $uri")
+            if (!ImagesStore.isSigned(uri)) {
+                // Not built by this app: serve only what is stored, never fetch a caller's URL or file.
+                AppLogger.w("$TAG unsigned uri, skip download")
+                return null
+            }
             mIoScope.launch(Dispatchers.IO) {
                 try {
                     ImageDownloader(id, url, uri).run()
