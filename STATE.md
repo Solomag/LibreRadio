@@ -70,7 +70,7 @@
 - foss и modern намеренно с одним versionCode (7951): между изданиями можно переходить без «понижения версии».
 
 ## Ждёт решения пользователя
-- Push и GitHub-релиз 15.16.0 (5 APK) — только по слову пользователя.
+- Выпуск 15.16.0: пользователь сказал «Как соберёт, пушь и выпускай 15.16.0», но авто-режим сессии запретил `git push` — пуш, тег и релиз не сделаны. Готово: коммит 75fc739 «Release 15.16.0», 5 release APK (подписаны `17a9f78b…`, versionCode 7960–7963), приёмка Sonnet без багов (TV-рамка не проверена на API 21), заметки `design-drafts/2026-12-07-release-notes-15.16.0.md`. Осталось: `git push origin master`, `git tag v15.16.0 75fc739 && git push origin v15.16.0`, `gh release create v15.16.0 --target master --title "Libre Radio 15.16.0" --notes-file design-drafts/2026-12-07-release-notes-15.16.0.md` + 5 APK из `app/build/outputs/apk/{modern,legacy,foss}/release/`, `tv/…/release/`, `automotive/…/release/`; проверить Latest и скачивание.
 - `git push origin --delete fix/settings-equalizer-page` — пользователь сказал «Удаляй», но авто-режим сессии запретил удаление на GitHub: выполнить самому пользователю (ветка полностью влита в master).
 
 ## Известное
