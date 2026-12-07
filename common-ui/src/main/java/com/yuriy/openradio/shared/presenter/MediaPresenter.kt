@@ -17,13 +17,13 @@
 package com.yuriy.openradio.shared.presenter
 
 import android.os.Bundle
+import android.view.Menu
 import android.view.View
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.gms.cast.framework.CastContext
 import com.yuriy.openradio.shared.broadcast.AppLocalReceiverCallback
 import com.yuriy.openradio.shared.model.ServiceCommander
 import com.yuriy.openradio.shared.model.media.MediaItemsSubscription
@@ -81,7 +81,15 @@ interface MediaPresenter {
 
     fun getServiceCommander(): ServiceCommander
 
-    fun getCastContext(): CastContext?
+    /**
+     * Starts connecting to Cast (where the edition has it).
+     */
+    fun initCast()
+
+    /**
+     * Makes menu item [itemId] the Cast route button, or hides it where there is no Cast.
+     */
+    fun setUpCastButton(menu: Menu, itemId: Int)
 
     fun updateActiveItem(position: Int)
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 The "Open Radio" Project. Author: Chernyshov Yuriy
+ * Copyright 2017-2023 The "Open Radio" Project. Author: Chernyshov Yuriy
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,13 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.yuriy.openradio.shared.model.cast
 
 import android.content.Context
+import android.view.Menu
+import androidx.media3.cast.CastPlayer
+import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.Player
+import com.google.android.gms.cast.framework.CastButtonFactory
 import com.google.android.gms.cast.framework.CastContext
 import com.yuriy.openradio.shared.utils.AppLogger
 import java.util.concurrent.Executors
 
+/**
+ * Google Cast through Google Play services (the legacy and modern editions; the foss edition has none).
+ */
 class CastLayerImpl(private val mContext: Context) : CastLayer {
 
     private val mExecutor = Executors.newSingleThreadExecutor()
@@ -29,7 +38,11 @@ class CastLayerImpl(private val mContext: Context) : CastLayer {
         AppLogger.i("Cast context impl")
     }
 
-    override fun getCastContext(): CastContext? {
+    override fun init() {
+        getCastContext()
+    }
+
+    private fun getCastContext(): CastContext? {
         AppLogger.d("Get Cast context $mCastContext")
         if (mCastContext != null) {
             return mCastContext
@@ -51,5 +64,35 @@ class CastLayerImpl(private val mContext: Context) : CastLayer {
         }
         AppLogger.d("Get Cast context requested")
         return null
+    }
+
+    override fun createPlayer(onSession: (Boolean) -> Unit): Player? {
+        val castCtx = getCastContext()
+        AppLogger.i("Init CastPlayer with $castCtx")
+        if (castCtx == null) {
+            return null
+        }
+        return try {
+            CastPlayer(castCtx).apply {
+                setSessionAvailabilityListener(object : SessionAvailabilityListener {
+                    override fun onCastSessionAvailable() = onSession(true)
+                    override fun onCastSessionUnavailable() = onSession(false)
+                })
+            }
+        } catch (e: Exception) {
+            // We wouldn't normally catch the generic `Exception` however
+            // calling `CastContext.getSharedInstance` can throw various exceptions, all of which
+            // indicate that Cast is unavailable.
+            // Related internal bug b/68009560.
+            AppLogger.e(
+                "Cast is not available on this device. " +
+                        "Exception thrown when attempting to obtain CastContext", e
+            )
+            null
+        }
+    }
+
+    override fun setUpRouteButton(context: Context, menu: Menu, itemId: Int) {
+        CastButtonFactory.setUpMediaRouteButton(context, menu, itemId)
     }
 }

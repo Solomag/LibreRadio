@@ -34,6 +34,7 @@ class ImagesProvider : ContentProvider() {
     }
 
     override fun onCreate(): Boolean {
+        ImagesStore.init(context!!)
         DependencyRegistryCommon.init(context!!)
         DependencyRegistryCommon.inject(this)
         return true

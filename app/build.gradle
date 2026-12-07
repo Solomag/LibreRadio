@@ -43,8 +43,12 @@ android {
     }
 
     buildTypes {
+        // Debug builds use the standard Android debug key, never the release key: a debuggable APK
+        // signed with the release key could replace a real install and expose its data via run-as.
+        // Own application ID, so it installs next to the release build.
         debug {
-            if (project.ext.hasSignConfig) signingConfig signingConfigs.config
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
         }
         release {
             if (project.ext.hasSignConfig) signingConfig signingConfigs.config
@@ -88,21 +92,33 @@ android {
 
 dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"
+    testImplementation group: "junit", name: "junit", version: "$junitVersion"
     implementation project(':common')
     implementation project(':common-ui')
 
     def composeBom = platform("androidx.compose:compose-bom:$composeBomVersion")
     modernImplementation composeBom
+    fossImplementation composeBom
     modernImplementation "androidx.compose.ui:ui"
+    fossImplementation "androidx.compose.ui:ui"
     modernImplementation "androidx.compose.material3:material3"
+    fossImplementation "androidx.compose.material3:material3"
     modernImplementation "androidx.compose.material:material-icons-extended"
+    fossImplementation "androidx.compose.material:material-icons-extended"
     modernImplementation "androidx.compose.ui:ui-tooling-preview"
+    fossImplementation "androidx.compose.ui:ui-tooling-preview"
     modernImplementation "androidx.activity:activity-compose:$activityComposeVersion"
+    fossImplementation "androidx.activity:activity-compose:$activityComposeVersion"
     modernImplementation "androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleComposeVersion"
+    fossImplementation "androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleComposeVersion"
     modernImplementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycleComposeVersion"
+    fossImplementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycleComposeVersion"
     modernImplementation "io.coil-kt:coil-compose:$coilVersion"
+    fossImplementation "io.coil-kt:coil-compose:$coilVersion"
     modernImplementation "androidx.media3:media3-session:$media3VersionModern"
+    fossImplementation "androidx.media3:media3-session:$media3VersionModern"
     modernImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-guava:$kotlinxCoroutinesAndroid"
+    fossImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-guava:$kotlinxCoroutinesAndroid"
     // The Compose compiler plugin needs the runtime on the classpath for every variant;
     // legacy has no composables, so it is compile-only there (not packaged).
     legacyCompileOnly composeBom
@@ -125,10 +141,22 @@ android {
         modern {
             versionCode project.ext.versionCode * 10 + 1
         }
+        // The modern phone app without Google Cast and Play services.
+        foss {
+            versionCode project.ext.versionCode * 10 + 1
+            versionNameSuffix "-foss"
+        }
+    }
+    sourceSets {
+        foss {
+            java.srcDirs += "src/modern/java"
+            res.srcDirs += "src/modern/res"
+            manifest.srcFile "src/modern/AndroidManifest.xml"
+        }
     }
     applicationVariants.configureEach { variant ->
         variant.outputs.configureEach {
-            def suffix = variant.flavorName == "legacy" ? "-legacy" : ""
+            def suffix = variant.flavorName == "modern" ? "" : "-${variant.flavorName}"
             def type = variant.buildType.name == "release" ? "" : "-${variant.buildType.name}"
             outputFileName = "LibreRadio-${project.ext.versionName}${suffix}${type}.apk"
         }

@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Checks GitHub Releases of this project for a newer version, downloads the APK of the matching
- * edition (modern or legacy), verifies its SHA-256 digest published by GitHub and hands it to the
+ * edition (modern, legacy or foss), verifies its SHA-256 digest published by GitHub and hands it to the
  * system package installer. Android itself refuses the update unless it is signed with the same key.
  */
 object UpdateManager {
@@ -57,7 +57,7 @@ object UpdateManager {
     private const val KEY_AUTO = "auto_check"
     private const val AUTO_INTERVAL_MS = 24L * 60 * 60 * 1000
     private const val TIMEOUT_MS = 15_000
-    private const val LEGACY_SUFFIX = "-legacy"
+    private val EDITIONS = listOf("legacy", "foss")
     private const val PHONE_PREFIX = "LibreRadio-"
 
     /**
@@ -186,19 +186,12 @@ object UpdateManager {
             return null
         }
         val tag = json.getString("tag_name")
-        val legacy = isLegacy(context)
+        val edition = editionOf(currentVersionName(context))
         val assets = json.getJSONArray("assets")
         for (i in 0 until assets.length()) {
             val asset = assets.getJSONObject(i)
             val name = asset.getString("name")
-            // Phone builds only: "LibreRadio-15.4.0.apk" (modern) and "LibreRadio-15.4.0-legacy.apk";
-            // "LibreRadioTV-…" and "LibreRadioAutomotive-…" are for other devices.
-            if (!name.endsWith(".apk") || !name.startsWith(PHONE_PREFIX)) {
-                continue
-            }
-            val edition = name.removeSuffix(".apk").substringAfterLast('-')
-            val matches = if (legacy) "-$edition" == LEGACY_SUFFIX else edition.firstOrNull()?.isDigit() == true
-            if (!matches) {
+            if (!isAssetOf(edition, name)) {
                 continue
             }
             val digest = asset.optString("digest", "")
@@ -474,8 +467,27 @@ object UpdateManager {
         }.getOrNull() ?: "0"
     }
 
-    private fun isLegacy(context: Context): Boolean {
-        return currentVersionName(context).endsWith(LEGACY_SUFFIX)
+    /**
+     * The edition of an installed version name: "legacy" for "15.15.4-legacy" (and "-legacy-debug"),
+     * "foss" for "15.15.4-foss", null for the modern build "15.15.4".
+     */
+    internal fun editionOf(versionName: String): String? {
+        val parts = versionName.split('-').drop(1)
+        return EDITIONS.firstOrNull { it in parts }
+    }
+
+    /**
+     * True when release asset [name] is the phone APK of [edition]: "LibreRadio-15.4.0.apk" (modern, null),
+     * "LibreRadio-15.4.0-legacy.apk", "LibreRadio-15.4.0-foss.apk". "LibreRadioTV-…" and
+     * "LibreRadioAutomotive-…" are for other devices.
+     */
+    internal fun isAssetOf(edition: String?, name: String): Boolean {
+        if (!name.endsWith(".apk") || !name.startsWith(PHONE_PREFIX)) {
+            return false
+        }
+        val last = name.removeSuffix(".apk").substringAfterLast('-')
+        val assetEdition = if (last.firstOrNull()?.isDigit() == true) null else last
+        return assetEdition == edition
     }
 
     /**

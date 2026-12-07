@@ -23,7 +23,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.multidex.MultiDex
 import androidx.multidex.MultiDexApplication
-import com.google.android.gms.security.ProviderInstaller
+import com.yuriy.openradio.shared.model.cast.PlayServices
 import com.yuriy.openradio.shared.dependencies.DependencyRegistryCommon
 import com.yuriy.openradio.shared.model.storage.AppPreferencesManager
 import com.yuriy.openradio.shared.utils.AnalyticsUtils
@@ -49,12 +49,13 @@ open class MainAppCommon : MultiDexApplication() {
     override fun onCreate() {
         super.onCreate()
         MultiDex.install(applicationContext)
+        com.yuriy.openradio.shared.model.storage.images.ImagesStore.init(applicationContext)
         // Before any connection: all of them follow the proxy setting.
         com.yuriy.openradio.shared.model.net.NetProxy.install(applicationContext)
         DependencyRegistryCommon.init(applicationContext)
         // Address devices API 19 and lower.
         try {
-            ProviderInstaller.installIfNeeded(applicationContext)
+            PlayServices.installSecurityProvider(applicationContext)
             val sslContext = SSLContext.getInstance("TLSv1.2")
             sslContext.init(null, null, null)
             sslContext.createSSLEngine()

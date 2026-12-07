@@ -28,6 +28,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.view.Menu
 import android.view.View
 import android.widget.ImageView
 import android.widget.RelativeLayout
@@ -41,7 +42,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.gms.cast.framework.CastContext
 import com.yuriy.openradio.R
 import com.yuriy.openradio.shared.broadcast.AppLocalBroadcast
 import com.yuriy.openradio.shared.broadcast.AppLocalReceiver
@@ -224,8 +224,12 @@ class MediaPresenterImpl(
         return mServiceCommander
     }
 
-    override fun getCastContext(): CastContext? {
-        return mCastLayer.getCastContext()
+    override fun initCast() {
+        mCastLayer.init()
+    }
+
+    override fun setUpCastButton(menu: Menu, itemId: Int) {
+        mCastLayer.setUpRouteButton(mContext, menu, itemId)
     }
 
     override fun getOnSaveInstancePassed(): Boolean {

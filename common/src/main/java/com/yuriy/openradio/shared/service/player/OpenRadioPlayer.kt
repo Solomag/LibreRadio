@@ -23,8 +23,6 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
-import androidx.media3.cast.CastPlayer
-import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
@@ -136,28 +134,11 @@ class OpenRadioPlayer(
     /**
      * If Cast is available, create a CastPlayer to handle communication with a Cast session.
      */
-    private val mCastPlayer: CastPlayer? by lazy {
-        val castCtx = mCastLayer.getCastContext()
-        AppLogger.i("Init CastPlayer with $castCtx")
-        if (castCtx == null) {
-            return@lazy null
-        }
-        try {
-            CastPlayer(castCtx).apply {
-                setSessionAvailabilityListener(OpenRadioCastSessionAvailabilityListener())
-                addListener(mComponentListener)
-            }
-        } catch (e: Exception) {
-            // We wouldn't normally catch the generic `Exception` however
-            // calling `CastContext.getSharedInstance` can throw various exceptions, all of which
-            // indicate that Cast is unavailable.
-            // Related internal bug b/68009560.
-            AppLogger.e(
-                "Cast is not available on this device. " +
-                        "Exception thrown when attempting to obtain CastContext", e
-            )
-            null
-        }
+    private val mCastPlayer: Player? by lazy {
+        mCastLayer.createPlayer { available ->
+            // Session started: control playback on the Cast receiver; ended: play locally again.
+            if (available) switchToPlayer(mCastPlayer!!) else switchToPlayer(mExoPlayer)
+        }?.apply { addListener(mComponentListener) }
     }
 
     private val mExoPlayer: Player by lazy {
@@ -1175,24 +1156,6 @@ class OpenRadioPlayer(
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return true
             return manager.activeNetworkInfo?.isConnected ?: false
-        }
-    }
-
-    private inner class OpenRadioCastSessionAvailabilityListener : SessionAvailabilityListener {
-
-        /**
-         * Called when a Cast session has started and the user wishes to control playback on a
-         * remote Cast receiver rather than play audio locally.
-         */
-        override fun onCastSessionAvailable() {
-            switchToPlayer(mCastPlayer!!)
-        }
-
-        /**
-         * Called when a Cast session has ended and the user wishes to control playback locally.
-         */
-        override fun onCastSessionUnavailable() {
-            switchToPlayer(mExoPlayer)
         }
     }
 

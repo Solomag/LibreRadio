@@ -16,9 +16,29 @@
 
 package com.yuriy.openradio.shared.model.cast
 
-import com.google.android.gms.cast.framework.CastContext
+import android.content.Context
+import android.view.Menu
+import androidx.media3.common.Player
 
+/**
+ * Google Cast, without Google types in the API: the implementation is in src/gms (legacy and modern
+ * editions) or a stub in src/foss (the foss edition has no Cast).
+ */
 interface CastLayer {
 
-    fun getCastContext(): CastContext?
+    /**
+     * Starts connecting to Cast early, so the route button and the player find it ready.
+     */
+    fun init()
+
+    /**
+     * A player for a Cast session, or null when Cast is not available.
+     * [onSession] is called with true when a session starts and with false when it ends.
+     */
+    fun createPlayer(onSession: (Boolean) -> Unit): Player?
+
+    /**
+     * Turns menu item [itemId] into the Cast route button (hides it where there is no Cast).
+     */
+    fun setUpRouteButton(context: Context, menu: Menu, itemId: Int)
 }

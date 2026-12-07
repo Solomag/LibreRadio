@@ -17,6 +17,7 @@
 package com.yuriy.openradio.shared.model.storage.images
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import com.yuriy.openradio.shared.utils.AppUtils
 
@@ -38,14 +39,26 @@ object ImagesStore {
     const val CONTENT_TYPE_UNKNOWN = "${ContentResolver.CURSOR_ITEM_BASE_TYPE}/$MIME_TYPE_BASE.unknown"
 
     /**
-     * The authority for the this provider.
+     * The authority of the provider: "<application ID>.images" (manifest: ${applicationId}.images), so the
+     * debug build (".debug" ID) installs next to the release one. Set by [init] before any use.
      */
-    private const val AUTHORITY = "io.github.solomag.libreradio.images"
+    @Volatile
+    private var AUTHORITY = "io.github.solomag.libreradio.images"
 
     /**
      * Uri to the authority for the this provider.
      */
-    val AUTHORITY_URI: Uri = Uri.parse("content://$AUTHORITY")
+    val AUTHORITY_URI: Uri
+        get() = Uri.parse("content://$AUTHORITY")
+
+    /**
+     * Called by the provider and the application before anything else (the provider is created first).
+     */
+    fun init(context: Context) {
+        AUTHORITY = authorityOf(context.packageName)
+    }
+
+    fun authorityOf(packageName: String) = "$packageName.images"
 
     private const val PATH_DELETE = "delete"
 

@@ -21,11 +21,10 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import androidx.multidex.MultiDexApplication
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 import com.yuriy.openradio.shared.model.ModelLayerImpl
 import com.yuriy.openradio.shared.model.cast.CastLayer
 import com.yuriy.openradio.shared.model.cast.CastLayerImpl
+import com.yuriy.openradio.shared.model.cast.PlayServices
 import com.yuriy.openradio.shared.model.eq.EqualizerLayer
 import com.yuriy.openradio.shared.model.eq.EqualizerLayerImpl
 import com.yuriy.openradio.shared.model.filter.FilterImpl
@@ -132,9 +131,7 @@ object DependencyRegistryCommon {
             false
         }
 
-        val connectionResult = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
-        isGoogleApiAvailable = connectionResult == ConnectionResult.SUCCESS
-        AppLogger.i("Google API:$connectionResult")
+        isGoogleApiAvailable = PlayServices.isAvailable(context)
 
         sCastLayer = CastLayerImpl(context)
         sSourcesLayer = SourcesLayerImpl(context)

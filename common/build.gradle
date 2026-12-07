@@ -49,6 +49,16 @@ android {
         unitTests.returnDefaultValues = true
     }
 
+    // Google Cast and Play services live in src/gms (legacy, modern); foss has stubs in src/foss
+    // and shares the rest of modern's code.
+    sourceSets {
+        legacy.java.srcDirs += "src/gms/java"
+        modern.java.srcDirs += "src/gms/java"
+        legacy.manifest.srcFile "src/gms/AndroidManifest.xml"
+        modern.manifest.srcFile "src/gms/AndroidManifest.xml"
+        foss.java.srcDirs += "src/modern/java"
+    }
+
     // ByeDPI: a local proxy that gets connections past blocking (src/main/cpp, ByeDpi.kt).
     ndkVersion "27.1.12297006"
     externalNativeBuild {
@@ -63,8 +73,10 @@ dependencies {
     api "androidx.multidex:multidex:$multidexVersion"
     legacyApi "com.google.android.material:material:$materialVersion"
     modernApi "com.google.android.material:material:$materialVersionModern"
+    fossApi "com.google.android.material:material:$materialVersionModern"
     legacyImplementation "androidx.media:media:$androidxMediaVersion"
     modernImplementation "androidx.media:media:$androidxMediaVersionModern"
+    fossImplementation "androidx.media:media:$androidxMediaVersionModern"
     implementation group: "androidx.exifinterface", name: "exifinterface", version: "$exifinterfaceVersion"
     ksp("androidx.room:room-compiler:$roomVersion")
     implementation "androidx.room:room-runtime:$roomVersion"
@@ -76,23 +88,30 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:$kotlinxCoroutinesCore"
     legacyApi "androidx.media3:media3-exoplayer:$media3Version"
     modernApi "androidx.media3:media3-exoplayer:$media3VersionModern"
+    fossApi "androidx.media3:media3-exoplayer:$media3VersionModern"
     legacyImplementation "androidx.media3:media3-datasource:$media3Version"
     modernImplementation "androidx.media3:media3-datasource:$media3VersionModern"
+    fossImplementation "androidx.media3:media3-datasource:$media3VersionModern"
     legacyImplementation "androidx.media3:media3-exoplayer-hls:$media3Version"
     modernImplementation "androidx.media3:media3-exoplayer-hls:$media3VersionModern"
+    fossImplementation "androidx.media3:media3-exoplayer-hls:$media3VersionModern"
     legacyImplementation "androidx.media3:media3-exoplayer-dash:$media3Version"
     modernImplementation "androidx.media3:media3-exoplayer-dash:$media3VersionModern"
+    fossImplementation "androidx.media3:media3-exoplayer-dash:$media3VersionModern"
     legacyApi "androidx.media3:media3-cast:$media3Version"
     modernApi "androidx.media3:media3-cast:$media3VersionModern"
     legacyImplementation "androidx.media3:media3-session:$media3Version"
     modernImplementation "androidx.media3:media3-session:$media3VersionModern"
+    fossImplementation "androidx.media3:media3-session:$media3VersionModern"
     // FFmpeg audio decoders for Media3 (Jellyfin build): FLAC on Android < 8.1 and other codecs
     // the device lacks. Used only when no system decoder fits.
     legacyImplementation "org.jellyfin.media3:media3-ffmpeg-decoder:$media3Version+1"
     modernImplementation "org.jellyfin.media3:media3-ffmpeg-decoder:$media3VersionModern+1"
+    fossImplementation "org.jellyfin.media3:media3-ffmpeg-decoder:$media3VersionModern+1"
     // https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp
     legacyImplementation "com.squareup.okhttp3:okhttp:$okhttp3Version"
     modernImplementation "com.squareup.okhttp3:okhttp:$okhttp3VersionModern"
+    fossImplementation "com.squareup.okhttp3:okhttp:$okhttp3VersionModern"
 
     // https://mvnrepository.com/artifact/junit/junit
     testImplementation group: "junit", name: "junit", version: "$junitVersion"

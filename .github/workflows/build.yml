@@ -1,4 +1,4 @@
-# Builds all four editions on every push and pull request.
+# Builds all five editions on every push and pull request.
 # Release builds are signed and published by hand (the signing key is not stored on GitHub),
 # so CI makes debug APKs: proof that the code builds, plus test files to download.
 name: Build
@@ -28,13 +28,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew --no-daemon :common:testModernDebugUnitTest :common:testLegacyDebugUnitTest
+        run: ./gradlew --no-daemon :common:testModernDebugUnitTest :common:testLegacyDebugUnitTest :app:testFossDebugUnitTest
 
-      - name: Build phone (modern, legacy), TV and Automotive
+      - name: Build phone (modern, legacy, foss), TV and Automotive
         run: >
           ./gradlew --no-daemon
           :app:assembleModernDebug
           :app:assembleLegacyDebug
+          :app:assembleFossDebug
           :tv:assembleDebug
           :automotive:assembleDebug
 

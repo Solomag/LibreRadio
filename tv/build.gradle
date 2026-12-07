@@ -32,8 +32,12 @@ android {
     }
 
     buildTypes {
+        // Debug builds use the standard Android debug key, never the release key: a debuggable APK
+        // signed with the release key could replace a real install and expose its data via run-as.
+        // Own application ID, so it installs next to the release build.
         debug {
-            if (project.ext.hasSignConfig) signingConfig signingConfigs.config
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
         }
         release {
             if (project.ext.hasSignConfig) signingConfig signingConfigs.config

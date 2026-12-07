@@ -32,8 +32,6 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import com.google.android.gms.cast.framework.CastButtonFactory
-import com.google.android.gms.cast.framework.CastContext
 import com.google.android.material.navigation.NavigationView
 import com.yuriy.openradio.mobile.R
 import com.yuriy.openradio.mobile.update.UpdateManager
@@ -107,7 +105,6 @@ class MainActivity : AppCompatActivity(), MediaPresenterDependency {
 
     private lateinit var mMediaPresenter: MediaPresenter
     private var mSavedInstanceState = Bundle()
-    private var mCastContext: CastContext? = null
 
     /**
      * Children delivered while the activity was stopped (e.g. launched behind the lock screen).
@@ -155,7 +152,7 @@ class MainActivity : AppCompatActivity(), MediaPresenterDependency {
 
         DependencyRegistryCommonUi.inject(this)
 
-        mCastContext = mMediaPresenter.getCastContext()
+        mMediaPresenter.initCast()
 
         BatteryOptimizationDialog.handle(applicationContext, supportFragmentManager)
     }
@@ -180,7 +177,7 @@ class MainActivity : AppCompatActivity(), MediaPresenterDependency {
         // Inflate the menu; this adds items to the action bar if it is present.
         menuInflater.inflate(R.menu.menu_main, menu)
         // Set up a MediaRouteButton to allow the user to control the current media playback route.
-        CastButtonFactory.setUpMediaRouteButton(applicationContext, menu, R.id.action_cast)
+        mMediaPresenter.setUpCastButton(menu, R.id.action_cast)
         return true
     }
 

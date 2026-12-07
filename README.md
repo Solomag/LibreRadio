@@ -28,6 +28,7 @@ All builds share the application ID, so only one of them can be installed on a d
 | APK | For | Android | UI |
 |---|---|---|---|
 | `LibreRadio-<version>.apk` | Phones, tablets, Android car head units on Android 7+ | 7.0+ (API 24) | Jetpack Compose, Material 3 |
+| `LibreRadio-<version>-foss.apk` | The same as the line above, without Google Cast and Google Play services | 7.0+ (API 24) | Jetpack Compose, Material 3 |
 | `LibreRadio-<version>-legacy.apk` | Old phones and **old Android car head units** (the common Chinese ones on Android 4.4–6) | 4.2+ (API 17) | Classic |
 | `LibreRadioTV-<version>.apk` | Android TV boxes and TVs | 5.0+ (API 21) | TV |
 | `LibreRadioAutomotive-<version>.apk` | Cars with Android Automotive OS built in (not head units) | 9+ (API 28) | Car |
@@ -35,15 +36,18 @@ All builds share the application ID, so only one of them can be installed on a d
 * **Android Auto** (a phone projected to the car screen) needs no separate APK: the phone app supports it.
 * Aftermarket Android head units are ordinary Android tablets: use the phone APK that fits their
   Android version. The Automotive APK does not install on them.
-* `modern` and `legacy` are Gradle product flavors of the same code; the legacy one keeps libraries
-  at the last versions that support API 17. The TV app is built on `legacy`, the Automotive app on `modern`.
+* `modern`, `foss` and `legacy` are Gradle product flavors of the same code; the legacy one keeps libraries
+  at the last versions that support API 17, `foss` is `modern` without the proprietary Google libraries
+  (no casting to Chromecast). The TV app is built on `legacy`, the Automotive app on `modern`.
+* Debug builds are signed with the standard debug key and use the application ID
+  `io.github.solomag.libreradio.debug`, so they install next to a release build, not over it.
 
 ### Build ###
 
 ```
 git clone https://github.com/Solomag/LibreRadio
 cd LibreRadio
-./gradlew :app:assembleModernDebug    # or :app:assembleLegacyDebug
+./gradlew :app:assembleModernDebug    # or :app:assembleFossDebug, :app:assembleLegacyDebug
 ```
 
 Issues and suggestions: https://github.com/Solomag/LibreRadio/issues
@@ -76,7 +80,7 @@ The text below is the original project's README, kept for reference.
 
 ### Delivery files ###
 
-* [Google Play](https://play.google.com/store/apps/details?id=com.yuriy.openradio) - this application is suitable now for the Android Media Browser simulator as well as for the Android Auto.
+* Google Play (historical: the original Open Radio listing, removed in 2024; Libre Radio is published only on GitHub Releases) - this application is suitable now for the Android Media Browser simulator as well as for the Android Auto.
 
 **Application is fully compatible with vehicle's system.**
 
