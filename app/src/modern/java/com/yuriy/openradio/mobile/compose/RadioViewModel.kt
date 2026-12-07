@@ -408,6 +408,7 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
      * The text of the search field changed: searches after a short pause of typing.
      */
     fun onSearchText(text: String) {
+        cancelRandom()
         searchText = text
         saved[KEY_QUERY] = text
         typingJob?.cancel()
@@ -429,12 +430,14 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
     }
 
     fun pickSearchCountry(code: String?) {
+        cancelRandom()
         searchCountry = code
         saved[KEY_COUNTRY] = code
         runSearch()
     }
 
     fun pickSearchGenre(genre: String?) {
+        cancelRandom()
         searchGenre = genre
         saved[KEY_GENRE] = genre
         runSearch()
@@ -586,15 +589,21 @@ class RadioViewModel(app: Application, private val saved: androidx.lifecycle.Sav
                 null
             }
             randomLoading = false
-            if (randomScope != scope) {
-                // The filters changed meanwhile: these stations are not what is asked for now.
-                return@launch
-            }
             val names = HashSet<String>()
             randomQueue.addAll(pickRandomCandidates(list.orEmpty()).filter { names.add(sameStationKey(it)) })
             if (playNextRandom().not()) {
                 randomFailed = true
             }
+        }
+    }
+
+    /**
+     * The search changed while a random pick was loading: its station is not what is asked for now.
+     */
+    private fun cancelRandom() {
+        if (randomJob?.isActive == true) {
+            randomJob?.cancel()
+            randomLoading = false
         }
     }
 

@@ -37,7 +37,7 @@ class PersistentApiCache(context: Context, dbName: String) : ApiCache {
             AppLogger.d("$CLASS_NAME cache is empty for $key")
             return data
         }
-        if (System.currentTimeMillis() - record.timestamp <= SEC_IN_DAY) {
+        if (isFresh(record.timestamp, System.currentTimeMillis())) {
             data = record.data
         }
         AppLogger.d("$CLASS_NAME cached response for '$key' is '$data'")
@@ -66,6 +66,12 @@ class PersistentApiCache(context: Context, dbName: String) : ApiCache {
 
     companion object {
         private val CLASS_NAME = PersistentApiCache::class.java.simpleName
-        private const val SEC_IN_DAY = 86400
+        /**
+         * How long a stored answer is used. Timestamps are in milliseconds: this was 86400, which made "a day"
+         * 86 seconds.
+         */
+        const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+        fun isFresh(timestamp: Long, now: Long): Boolean = now - timestamp in 0..MAX_AGE_MS
     }
 }

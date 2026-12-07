@@ -76,6 +76,12 @@ class ModelLayerImpl(
         // Create key to associate response with.
         val responsesMapKey = uri.toString()
 
+        // A random pick must be new each time: a cached answer would bring the same stations in the same order.
+        if (!isCacheable(responsesMapKey)) {
+            response = String(mDownloaderLayer.downloadDataFromUri(mContext, uri))
+            return if (response == "[]") AppUtils.EMPTY_STRING else response
+        }
+
         // Fetch RAM memory first.
         response = mApiCacheInMemory[responsesMapKey]
         if (response != AppUtils.EMPTY_STRING && response != "[]") {
@@ -113,5 +119,10 @@ class ModelLayerImpl(
          * Tag string to use in logging messages.
          */
         private const val CLASS_NAME = "ASPI"
+
+        /**
+         * Catalog answers are cached by URL, except random ones (the URL of a random pick never changes).
+         */
+        fun isCacheable(url: String): Boolean = !url.contains("order=random")
     }
 }
