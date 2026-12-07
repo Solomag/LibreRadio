@@ -1,75 +1,65 @@
 # Libre Radio — состояние
 
 Форк Open Radio для Android. Репозиторий Solomag/LibreRadio, ветка master.
-Текущая версия: **15.15.3** (versionCode 795×10+flavor), 2026-12-07 (баги Игоря: сдвиг нажатия, полоса над клавиатурой; кнопка «Случайная станция»); 15.15.2 — 2026-11-30, блок «Популярное» в Поиске; 15.15.1 — эквалайзер на странице, правки приёмки; 15.15.0 — 2026-11-29, новый интерфейс Библиотека/Поиск.
+Выпущена: **15.15.3** (versionCode 795×10+flavor), 2026-12-07. Тег v15.15.3 = 90be8f9, origin/master = 6e10d65.
+Локально, НЕ запушено: b9f6af3 (правки после приёмки 15.15.3) и все коммиты 15.15.4 (ниже). Версия ещё 15.15.3 — поднять при выпуске.
 
 ## Сборки
-- 4 APK: phone (modern, Compose), legacy (Android 4.2+), TV, Automotive. applicationId у всех `io.github.solomag.libreradio`.
-- Подпись: сертификат SHA-256 начинается с `17a9f78b`.
+- 5 APK: phone modern (Compose), legacy (Android 4.2+), **foss** (modern без Google Cast и Play services, versionCode ×10+1, имя `-foss`), TV, Automotive. applicationId у всех `io.github.solomag.libreradio`.
+- Release подписан релизным ключом: SHA-256 сертификата начинается с `17a9f78b`.
+- Debug (с 15.15.4, по совету Главного, пользователь доверил выбор): стандартный debug-ключ Android, `applicationIdSuffix ".debug"`, `versionNameSuffix "-debug"`, имя «Libre Radio Debug» (TV/Legacy — своё). Ставится рядом с релизной, не поверх; проверка обновлений в debug выключена. Причина: debuggable APK с релизным ключом мог бы заменить настоящую установку, а `run-as` открывает её данные (в т.ч. пароль прокси).
+- Проверить поверх настоящей установки с её данными — собрать release (`assembleModernRelease`) и `adb install -r`.
+- Flavor `foss`: исходники `common/src/foss` (заглушки CastLayerImpl/PlayServices), Cast/GMS — `common/src/gms` (+ `src/gms/AndroidManifest.xml` с meta-data gms/Cast) для legacy/modern. В foss APK 0 ссылок на gms/media3-cast (единственная строка — meta-data Android Auto `com.google.android.gms.car.application`).
 
 ## Выпуск версии X
-1. Коммит с изменениями, затем коммит «Release X»: `versionName` в `constants.gradle`, `VERSION_CODE` в `version.properties` (+1).
-2. Сборка:
-   `./gradlew --no-daemon -q -Dorg.gradle.jvmargs=-Xmx1200m -Pkotlin.compiler.execution.strategy=in-process :app:assembleModernRelease :app:assembleLegacyRelease :tv:assembleRelease :automotive:assembleRelease`
-   (сбой на merge dex обычно лечится повтором). Удалить `hs_err_pid*.log`, `replay_pid*.log`.
-3. Проверка: `aapt dump badging`, `apksigner verify --print-certs` (build-tools в `E:/Android_Studio/build-tools/36.0.0`).
-4. Заметки: прошлые заметки + новые разделы «Изменения» / «Changes» (таблица файлов, ссылка на Open Radio, отпечаток сертификата).
-5. `git push`, `gh release create vX --target master --title "Libre Radio X" --notes-file … <4 apk>`; проверить HEAD = origin = тег, 4 файла, Latest, CI (`gh run watch`) зелёный.
+1. Коммит с изменениями, затем коммит «Release X»: `versionName` в `constants.gradle`, `VERSION_CODE` в `version.properties` (+1, вручную — авто-инкремент из `sign.gradle` убран).
+2. Сборка (без `--max-workers=2` D8 падает по памяти):
+   `./gradlew --no-daemon -q --max-workers=2 -Dorg.gradle.jvmargs=-Xmx1200m -Pkotlin.compiler.execution.strategy=in-process :app:assembleModernRelease :app:assembleLegacyRelease :app:assembleFossRelease :tv:assembleRelease :automotive:assembleRelease`
+   затем `./gradlew --stop`. Удалить `hs_err_pid*.log`, `replay_pid*.log`.
+3. Проверка: `aapt dump badging`, `apksigner.bat verify --print-certs` (build-tools в `E:/Android_Studio/build-tools/36.0.0`; из bash — через `cmd //c`).
+4. Заметки: взять заметки 15.15.3 с GitHub (`gh release view v15.15.3`, локального файла нет) + разделы «Изменения» / «Changes» (таблица файлов — 5 APK, ссылка на Open Radio, отпечаток сертификата). Обновлятор ищет `LibreRadio-X.apk`, `-legacy.apk`, `-foss.apk`.
+5. `git push`, `gh release create vX --target master --title "Libre Radio X" --notes-file … <5 apk>`; проверить HEAD = origin = тег, 5 файлов, Latest, CI (`gh run watch`) зелёный.
+- Юнит-тесты: `:common:testModernDebugUnitTest :common:testLegacyDebugUnitTest :app:testFossDebugUnitTest :app:testModernDebugUnitTest` (100 тестов, CI тоже их гоняет и собирает foss).
 
 ## Где что
-- Сеть (прокси, встроенный ByeDPI, белое имя сервера): общий диалог `common-ui/.../view/dialog/NetworkDialog.kt` + `dialog_network.xml`, строки в common-ui. Используется в legacy, TV, Automotive; в modern — `SettingsScreen.kt`.
-- Проверка станций («не подключается» / «обрывается»): `common/.../model/net/StationCheck.kt`, метки `check_not_working`, `check_cut_off` в `app/src/main/res`.
-- Название трека: `OpenRadioPlayer.onMetadata`, разбор тегов iHeart — `common/.../utils/StreamTitle.kt` (+ тест).
+- Сеть (прокси, ByeDPI, белое имя сервера): диалог `common-ui/.../view/dialog/NetworkDialog.kt` (legacy, TV, Auto), в modern — `SettingsScreen.kt`. Настройки — `common/.../model/net/NetProxy.kt`; пароль — `ProxyPasswordStore.kt` (AES-GCM, ключ в Android Keystore, ключ prefs `password_sealed`; старый открытый `password` шифруется при первом чтении; до Android 6 остаётся как был).
+- Разбор .asx/.xspf: `common/src/main/java/wseemann/.../parser/xml/MiniXml.kt` (вместо jdom2: без DOCTYPE/сущностей, лимиты размера/глубины, кодировка из BOM или объявления), ENTRYREF не глубже 4.
+- ImagesProvider (exported): удалять может только своё приложение, скачивать URL — только по подписанному URI (`ImageUriSigner`, HMAC, ключ в памяти процесса). Authority `${applicationId}.images` (`ImagesStore.init`).
+- Дерево сервиса `BrowseTree` — синхронизировано, наружу копии; удаление своей станции чистит Недавние во всех интерфейсах (`DependencyRegistryCommon.setStationsListener` → `OpenRadioService`), удалённая своя станция не возвращается в Недавние и не восстанавливается как последняя (`OpenRadioServicePresenterImpl.isDeletedOwn`).
+- Случайная станция: `RadioViewModel.playRandom`, каталог `order=random` без кэша (`ModelLayerImpl.isCacheable`), кэш API — сутки (`PersistentApiCache.MAX_AGE_MS`), смена текста/страны/жанра отменяет загрузку.
+- Проверка станций: `common/.../model/net/StationCheck.kt`. Название трека: `OpenRadioPlayer.onMetadata`, `common/.../utils/StreamTitle.kt`.
+- Обновления: `app/.../update/UpdateManager.kt` (`editionOf`/`isAssetOf`, тест `UpdateEditionTest`).
 
 ## Тестирование
-- Телефон «Палас» (бронь через `E:\Devices\phones.py`), эмуляторы LibreTV (android-28 TV) и LibreCar (android-34 automotive), запуск без окна.
-- Скриншот с машины: `screencap -p /sdcard/s.png` + pull.
+- Телефон «Палас» (бронь через `E:\Devices\phones.py`), эмуляторы LibreTV (android-28 TV) и LibreCar (android-34 automotive).
+- adb из Git Bash — с `MSYS_NO_PATHCONV=1`. Большой APK по Wi-Fi рвётся — повторять `adb connect` + `install -r` до Success. Первое касание после простоя глотается. Никогда не переключать Wi-Fi/данные через adb.
+- Скриншот: `screencap -p /sdcard/s.png` + pull.
 
-## Новый мобильный интерфейс (выпущен в 15.15.0; ветка feat/mobile-library-search влита в master)
-ТЗ: `design-drafts/2026-11-29/TZ-igor.md` (папка не коммитится), скриншоты в `design-drafts/2026-11-29/result/`.
-- Низ: «Библиотека / Поиск» (`RadioApp.kt`); старт — Библиотека → Избранное; переключатель Избранное / Недавние / Мои станции (`LibraryScreen.kt`, при шрифте >1.15 прокручивается), «Добавить по URL» на Мои станции, меню ⋮ (настройки, обновления, о приложении).
-- Поиск (`SearchScreen.kt`): имя + фильтры «Страна» и «Жанр», с задержкой при вводе, по клавише сразу; состояния загрузки/пусто/ошибка («Повторить»), старые ответы отбрасываются (`searchGen`), возврат из плеера и библиотеки держит запрос, фильтры и позицию списка. Новый запрос или фильтр — список с начала.
-- Фильтры идут в каталог: `SearchQuery` (`common/.../model/net/SearchQuery.kt`, кодирует страну/жанр/смещение в одну строку через сессию Media3), `UrlLayerRadioBrowserImpl.getSearchUrls`. Жанр — `tag=<нижний регистр>&tagExact=true` (регистр важен!).
-- Сердце в строке: независимо от воспроизведения; синхронно в поиске, библиотеке, плеере (`favoriteOverrides`, `favoritesGen`). Мини-плеер над навигацией, полный плеер: таймер сна (шапка показывает активный), история треков.
-- Настройка «скрывать нерабочие» теперь действует на результаты поиска; в библиотеке показываются все.
-- Не сделано: восстановление запроса после убийства процесса (SavedStateHandle); страна из настроек больше не используется интерфейсом; возможный двойной отступ под клавиатурой (не проверено).
-- Размер APK (чистая сборка): master 35 627 462 Б → ветка 35 660 810 Б (+33 348 Б). Сравнивать только после `:app:clean`, инкрементальная сборка даёт «дыры» в zip.
-- Проверено на Паласе: старт и вкладки библиотеки, полный плеер, пауза, таймер сна, своя станция по URL, поиск SomaFM + сердце, Венгрия+Джаз, возврат в поиск с результатами, крупный шрифт 1.5 (вкладки), имена для TalkBack. Не проверено на устройстве: экран ошибки сети с «Повторить»; точное восстановление прокрутки после Назад из плеера; правки после ревью (сброс прокрутки, повтор страницы, ошибка загрузки библиотеки).
-- Палас: пока заряжен до 100% на экране бывают фантомные касания (внизу слева, попадают во вкладку «Библиотека»); матрица может быть погашена (`phones.py screen palace on`), первое касание после простоя глотается; ставить APK по Wi-Fi иногда рвётся — повторять `adb connect` и `install --no-streaming -r`. Никогда не переключать Wi-Fi/данные через adb.
+## Интерфейс телефона (15.15.0–15.15.3)
+- Низ «Библиотека / Поиск» (`RadioApp.kt`); Библиотека: Избранное / Недавние / Мои станции (`LibraryScreen.kt`), «Добавить по URL», меню ⋮. Поиск (`SearchScreen.kt`): имя + «Страна»/«Жанр» (`SearchQuery`, жанр `tag=<нижний регистр>&tagExact=true`), «Популярное: <страна>», «Случайная станция». Запрос и фильтры в SavedStateHandle (15.15.1). Клавиатура: `adjustResize` + `consumeWindowInsets` перед `imePadding` (15.15.3).
+- Строки нового интерфейса переведены на все 10 языков (en, ru, de, es, fr, it, pl, pt, uk, sr-Latn) в 15.15.4.
+- Не проверено на устройстве: экран ошибки сети с «Повторить»; «Вверх/Вниз» для TalkBack; экраны «Добавить станцию»/«Настройки» с клавиатурой.
 
-## Открытые вопросы пользователю
-- Локальные коммиты со STATE.md не отправлены на GitHub (push только по прямой просьбе). Спросить, пушить ли.
-- Дополнительно проверено на Паласе (отладочная сборка 15.15.0 = код релиза): Назад из плеера возвращает поиск «radio» с теми же строками в видимой части и тем же запросом/фильтрами; при шрифте 1.5 выбранная вкладка «Мои станции» в поле зрения (`large-font-library.png`).
-- Ещё не проверено на устройстве: экран ошибки сети с «Повторить» (Wi-Fi через adb не трогать); повтор страницы и ошибка загрузки библиотеки. На Паласе осталась тестовая станция «Test stream» (Черногория).
+## 15.15.4 — сделано локально по решениям пользователя (2026-12-07), НЕ выпущено
+Отчёт: `design-drafts/2026-12-07-repo-review.md`. Коммиты (b9f6af3..):
+- 8ee4f48 ImagesProvider (п.2); b843eaf BrowseTree потокобезопасен, future всегда завершается, Недавние во всех интерфейсах (п.3, 4); 4ff874b случайная станция и кэш (п.7); 1686117 пароль прокси в Keystore; 09a0563 POLICY под Libre Radio, DELETE_ACCOUNT.md удалён (п.1); 6091a0c MiniXml вместо jdom2, лишние зависимости убраны, androidx multidex, Jetifier выкл., авто VERSION_CODE убран, CI с тестами (п.8); 4e9a8d8 кнопка Sponsor убрана; 9987111 foss + debug-ключ; 5f776cb переводы (п.5); 2d07373 неиспользуемые ресурсы (п.9); efdf46d удалённая своя станция не возвращается после перезапуска; 270c95b правки ревью (кодировка XML, медленный разбор битых тегов, глубина ENTRYREF, сбой шифрования пароля, нет обновлений в debug).
+- /code-review: 5 замечаний исправлены, повторный проход — 0. Юнит-тесты: 100, все зелёные. 5 release APK собраны, подписаны релизным ключом.
+- Проверено на Паласе (release modern поверх debug 15.15.2 с данными, звук 0):
+  - Миграция пароля прокси: старый открытый пароль → после обновления в поле 11 точек и пользователь `tester`, то же после перезапуска (`design-drafts/2026-12-07-1515-4-proxy-migrated.png`).
+  - Избранное: 8 из 8 нажатий подряд играют нажатую станцию.
+  - «Случайная станция» 6 раз — 6 разных станций, без ошибок (`…-random-cancel.png`).
+  - Клавиатура в Поиске: список до клавиатуры, шапка на месте (`…-keyboard.png`).
+  - Удаление своей станции: после перезапуска её нет ни в одной вкладке, плеер её не восстанавливает (`…-own-deleted.png`).
+  - foss release ставится и играет.
+- Не проверено на устройстве: отмена «Случайной» при смене фильтра (каталог отвечает ~0,8 с, adb не успевает) — только код; legacy/TV/Auto после правок (только сборка); правки 270c95b (только тесты и сборка).
+- Уборка Паласа: «Test stream» удалена; в Избранном 5 рок-станций; стоит release modern из кода 15.15.4 (versionName ещё 15.15.3).
+- Приёмка Sonnet (свежий контекст): все пункты PASS/PARTIAL, FAIL нет, багов не найдено. PARTIAL — только из-за проверки на устройстве: legacy/TV/Auto не запускались; отмена «Случайной» при смене фильтра; скриншот `-own-deleted.png` показывает одну вкладку (остальные проверены вручную по дампу экрана).
+- foss и modern намеренно с одним versionCode (7951): между изданиями можно переходить без «понижения версии».
 
-## 15.15.1
-- Эквалайзер на отдельной странице Настроек (строка «Открыть эквалайзер», Назад возвращает к списку); строка `settings_eq_open` только en/ru.
-- По независимой приёмке 15.15.0: сердце больше не оживает (статус из избранного сервиса, `favoriteIdsKnown`), действия «Вверх/Вниз» для TalkBack, запрос и фильтры в SavedStateHandle, ошибка и «Повторить» в диалоге жанров, Web Radio без пустого запроса и жанр по целому тегу, конец выдачи только по пустой странице. Ревью: низкие замечания, одно исправлено (libraryGen в move).
-- Выпущен 2026-11-30 (v15.15.1, 4 APK).
-- Проверено на Паласе (отладочная сборка ветки region-suggestions, 2026-11-30): страница эквалайзера (открыть/Назад), сердце в Поиске не оживает после снятия, блок «Популярное» в пустом Поиске. Не проверено на устройстве: «Вверх/Вниз» для TalkBack, восстановление запроса после убийства процесса, ошибка/«Повторить» в жанрах, страница-повтор.
-- Выпущено в 15.15.2 (v15.15.2, 4 APK, master=тег). Блок «Популярное» (ветка feat/region-suggestions влита): в пустом Поиске блок «Популярное: <страна>» — 4 самые кликаемые станции страны телефона (`LocationStorage.getCountryCode`, поиск только по стране, `RadioViewModel.loadRegionStations`), сердце и воспроизведение. Идея Игоря. Ревью нашло краш (отрицательный padding) — исправлено; на устройстве не проверено.
-
-## 15.15.3 — баги и идея Игоря (выпущено 2026-12-07, v15.15.3, 4 APK, master=тег 90be8f9, CI зелёный; пользователь сам проверил debug на Pixel: «всё работает»)
-- Приёмка Sonnet: блокирующих нет. Мелкое исправлено после релиза (2026-12-07, локально, не выпущено, не запушено): (1) `stationsChanged` сбрасывает и «Недавние» — удалённая своя станция не остаётся в индексе дерева; (2) станция, ставшая текущей (в т.ч. через «далее»), убирается из очереди случайных (`syncPlayer`); (3) сервис держит только последнюю пачку случайных (`mLastRandomQuery`), а не папку на каждое нажатие. Тесты и debug-сборка ок, на устройстве не проверялось. (4) edge-to-edge на API 35 отдельно не проверялся — пользователь проверял на Pixel 6 Pro.
-- Нажатие в списке запускало станцию на N строк ниже (N = сколько станций выше недавно играло): запуск станции чистил «Недавние» в `BrowseTree` и стирал из общего индекса те же станции Избранного, `setMediaItems` их выбрасывал, а индекс не пересчитывал. Исправлено: `BrowseTree.invalidate` не трогает станции других папок, `onSetMediaItems` собирает список через `resolvePlaylist` (старт остаётся на нажатой). Тест `common/.../BrowseTreeTest.kt`. Касается и legacy/TV/Auto (общий сервис).
-- Пустая полоса над клавиатурой: у ComposeActivity был режим adjustPan (система сдвигала окно) + Compose добавлял imePadding поверх высоты нижних панелей. Исправлено: `android:windowSoftInputMode="adjustResize"` в `app/src/modern/AndroidManifest.xml` и `consumeWindowInsets(padding)` перед `imePadding()` (RadioApp, AddStation, Settings). Одного consumeWindowInsets мало — на Паласе полоса оставалась.
-- Поиск: вместо «Попробуй поискать» (SomaFM/KEXP) кнопка «Случайная станция» вверху пустого Поиска: `SearchQuery.random` → каталог `order=random`, только основной каталог; пачка за запрос, следующие нажатия берут следующие (`RadioViewModel.playRandom`). Строки `search_random*` только en/ru.
-- Проверено: юнит-тесты (BrowseTreeTest 5, StreamTitleTest 6), debug APK modern собран. Проверено на Паласе 07.12 (debug, звук 0): Избранное из 6 станций, 7 нажатий подряд после недавних — каждый раз играет нажатая; «Случайная станция» дважды — две разные станции; клавиатура в Поиске — список до самой клавиатуры, шапка на месте (`design-drafts/2026-12-07-keyboard-fixed.png`). На Паласе в Избранном остались 5 рок-станций из поиска «rock». Не проверено: экраны «Добавить станцию» и «Настройки» с клавиатурой; сборки legacy/TV/Auto после правок.
-
-## Решения пользователя по ревью репо (2026-12-07) — В РАБОТЕ, следующий релиз 15.15.4
-Отчёт: `design-drafts/2026-12-07-repo-review.md` (номера ниже — его пункты). Пользователь ответил по пунктам:
-1. POLICY переписать под Libre Radio, DELETE_ACCOUNT.md удалить — «Давай».
-2. ImagesProvider (exported, delete/openFile с чужим url) — исправить.
-3. Гонка BrowseTree (CME, вечная загрузка «Случайной») — исправить (+ try/finally future.set, invalidate без O(n²)).
-4. Legacy/TV/Auto: удалённая своя станция в индексе через «Недавние» — исправить в общем сервисе.
-5. Переводы 43 строк нового интерфейса на de, es, fr, it, pl, pt, uk, b+sr+Latn — исправить.
-6. b9f6af3 push/релиз — ПОЗЖЕ (после всех правок, по слову пользователя).
-7. «Случайная станция»: обход кэша для random (одинаковая пачка), срок PersistentApiCache (мс vs SEC_IN_DAY), не стирать прошлую пачку при пустом ответе, отмена randomJob при смене фильтров — исправить.
-8. jdom2: «либо достань другую библиотеку, либо перепиши только то, что нужно, и избавься от зависимости» (разбор .asx/.xspf безопасно, без DOCTYPE/внешних сущностей). Удалить ненужные зависимости (google-http-client-apache-v2, constraintlayout, preference-ktx; multidex → androidx и выключить Jetifier). Удалить авто-инкремент VERSION_CODE в `sign.gradle`. CI: добавить юнит-тесты.
-9. Удалить неиспользуемые ресурсы (строки + переводы, drawable, layout, цвета; флаги flag_xx не трогать) и мусор из раздела 2 отчёта.
-10. Привести STATE.md в порядок (устаревшее из отчёта).
-Ещё: убрать кнопку Sponsor (`.github/FUNDING.yml`); сделать вариант сборки БЕЗ Cast/GMS (Cast остаётся в обычной); пароль прокси хранить защищённо (Android Keystore, не открытым текстом в SharedPreferences, с миграцией старого значения). Debug-сборка с релизным ключом — пользователь не знает, спросили Главного (local_0664d05c…), ждём ответа.
-Готово = все пункты, 4 APK + новый вариант собраны, тесты, проверка на Паласе (бронь, звук 0), приёмка Sonnet; push/релиз — только по слову пользователя.
+## Ждёт решения пользователя
+- Push и выпуск 15.15.4 (поднять версию, 5 APK в релиз) — только по слову пользователя.
+- Удалить влитые ветки: локальные `feat/mobile-library-search`, `feat/region-suggestions`, `fix/acceptance-15.15.0`, `fix/settings-equalizer-page` и `origin/fix/settings-equalizer-page` (на origin — по слову).
 
 ## Известное
-- Станции, которые играют с домашнего интернета, но не с мобильного (например, 181.fm), — это сеть оператора режет зарубежные серверы; помогают прокси / ByeDPI / белое имя сервера.
+- Станции, которые играют с домашнего интернета, но не с мобильного (например, 181.fm), — сеть оператора режет зарубежные серверы; помогают прокси / ByeDPI / белое имя сервера.
+- Палас: при 100% заряде бывают фантомные касания внизу слева.
