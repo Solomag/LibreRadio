@@ -17,18 +17,13 @@
 package wseemann.media.jplaylistparser.parser.xspf
 
 import com.yuriy.openradio.shared.utils.AppLogger
-import org.jdom2.Document
-import org.jdom2.Element
-import org.jdom2.JDOMException
-import org.jdom2.input.SAXBuilder
 import wseemann.media.jplaylistparser.mime.MediaType
 import wseemann.media.jplaylistparser.parser.AbstractParser
+import wseemann.media.jplaylistparser.parser.xml.MiniXml
 import wseemann.media.jplaylistparser.playlist.Playlist
 import wseemann.media.jplaylistparser.playlist.PlaylistEntry
 import java.io.IOException
 import java.io.InputStream
-import java.io.Reader
-import java.io.StringReader
 
 class XSPFPlaylistParser(timeout: Int) : AbstractParser(timeout) {
     /**
@@ -38,71 +33,39 @@ class XSPFPlaylistParser(timeout: Int) : AbstractParser(timeout) {
      */
     @Throws(IOException::class)
     private fun parsePlaylist(stream: InputStream, playlist: Playlist) {
-        val xml = StringBuilder()
-        stream.bufferedReader().forEachLine {
-            xml.append(it)
+        val xml = MiniXml.read(stream)
+        if (xml == null) {
+            AppLogger.e("XSPF playlist too large")
+            return
         }
-        parseXML(xml.toString(), playlist)
+        parseXML(xml, playlist)
     }
 
     private fun parseXML(xml: String, playlist: Playlist) {
-        val builder = SAXBuilder()
-        val reader: Reader
-        val doc: Document
-        val root: Element
-        try {
-            reader = StringReader(xml)
-            doc = builder.build(reader)
-            root = doc.rootElement
-            val children = castList(Element::class.java, root.children)
-            for (i in children.indices) {
-                val tag = children[i].name
-                if (tag != null && tag.equals(TRACKLIST_ELEMENT, ignoreCase = true)) {
-                    val children2 = castList(Element::class.java, children[i].children)
-                    for (j in children2.indices) {
-                        val attributeName = children2[j].name
-                        if (attributeName.equals(TRACK_ELEMENT, ignoreCase = true)) {
-                            val children3 = castList(Element::class.java, children2[j].children)
-                            buildPlaylistEntry(children3, playlist)
-                        }
-                    }
-                }
+        val root = MiniXml.parse(xml)
+        if (root == null) {
+            AppLogger.e("XSPF playlist can't be read")
+            return
+        }
+        for (trackList in root.childrenNamed(TRACKLIST_ELEMENT)) {
+            for (track in trackList.childrenNamed(TRACK_ELEMENT)) {
+                buildPlaylistEntry(track.children, playlist)
             }
-        } catch (e: JDOMException) {
-            AppLogger.e("XSPF parse exception", e)
-        } catch (e: IOException) {
-            AppLogger.e("XSPF parse exception", e)
-        } catch (e: Exception) {
-            AppLogger.e("XSPF parse exception", e)
         }
     }
 
-    private fun buildPlaylistEntry(children: List<Element>, playlist: Playlist) {
+    private fun buildPlaylistEntry(children: List<MiniXml.Element>, playlist: Playlist) {
         val playlistEntry = PlaylistEntry()
-        for (i in children.indices) {
-            val attributeName = children[i].name
-            if (attributeName.equals(LOCATION_ELEMENT, ignoreCase = true)) {
-                val href = children[i].value
-                // TODO: add trim?
-                playlistEntry[PlaylistEntry.URI] = href
-            } else if (attributeName.equals(TITLE_ELEMENT, ignoreCase = true)) {
-                val title = children[i].value
-                if (title != null) {
-                    playlistEntry[PlaylistEntry.PLAYLIST_METADATA] = title
-                }
+        for (child in children) {
+            if (child.name.equals(LOCATION_ELEMENT, ignoreCase = true)) {
+                playlistEntry[PlaylistEntry.URI] = child.value.trim()
+            } else if (child.name.equals(TITLE_ELEMENT, ignoreCase = true)) {
+                playlistEntry[PlaylistEntry.PLAYLIST_METADATA] = child.value
             }
         }
         sNumberOfFiles += 1
         playlistEntry[PlaylistEntry.TRACK] = sNumberOfFiles.toString()
         parseEntry(playlistEntry, playlist)
-    }
-
-    private fun <T> castList(castClass: Class<out T>, c: List<*>): List<T> {
-        val list = ArrayList<T>(c.size)
-        for (o in c) {
-            castClass.cast(o)?.let { list.add(it) }
-        }
-        return list
     }
 
     override val supportedTypes: Set<MediaType?>

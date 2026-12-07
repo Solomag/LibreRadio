@@ -27,6 +27,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Unit tests
+        run: ./gradlew --no-daemon :common:testModernDebugUnitTest :common:testLegacyDebugUnitTest
+
       - name: Build phone (modern, legacy), TV and Automotive
         run: >
           ./gradlew --no-daemon

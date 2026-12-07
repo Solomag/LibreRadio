@@ -24,23 +24,3 @@ if (signConfFile.canRead()) {
     println "sign.properties not found, using default signing"
     project.ext.hasSignConfig = false
 }
-
-tasks.configureEach { task ->
-    if (task.name == "signReleaseBundle") {
-        task.doLast() {
-            println "Get And Increment Version code"
-
-            if (versionPropsFile.canRead()) {
-                Properties versionProps = new Properties()
-                versionProps.load(new FileInputStream(versionPropsFile))
-                def code = versionProps[codeKey].toInteger() + 1
-                versionProps[codeKey] = code.toString()
-                versionProps.store(versionPropsFile.newWriter(), null)
-
-                println "Version code incremented to " + code
-            } else {
-                throw new GradleException("Could not read version.properties. File exists: ${versionPropsFile.exists()}")
-            }
-        }
-    }
-}

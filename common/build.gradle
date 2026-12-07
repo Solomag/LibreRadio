@@ -60,7 +60,7 @@ android {
 }
 
 dependencies {
-    api "com.android.support:multidex:$multidexVersion"
+    api "androidx.multidex:multidex:$multidexVersion"
     legacyApi "com.google.android.material:material:$materialVersion"
     modernApi "com.google.android.material:material:$materialVersionModern"
     legacyImplementation "androidx.media:media:$androidxMediaVersion"
@@ -93,10 +93,6 @@ dependencies {
     // https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp
     legacyImplementation "com.squareup.okhttp3:okhttp:$okhttp3Version"
     modernImplementation "com.squareup.okhttp3:okhttp:$okhttp3VersionModern"
-    // https://mvnrepository.com/artifact/org.jdom/jdom2
-    implementation group: "org.jdom", name: "jdom2", version: "$jdom2Version"
-    // https://mvnrepository.com/artifact/com.google.http-client/google-http-client-apache-v2
-    implementation group: 'com.google.http-client', name: 'google-http-client-apache-v2', version: '1.43.3'
 
     // https://mvnrepository.com/artifact/junit/junit
     testImplementation group: "junit", name: "junit", version: "$junitVersion"
