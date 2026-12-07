@@ -2,7 +2,8 @@
 
 Форк Open Radio для Android. Репозиторий Solomag/LibreRadio, ветка master.
 Выпущена: **15.15.3** (versionCode 795×10+flavor), 2026-12-07. Тег v15.15.3 = 90be8f9, origin/master = 6e10d65.
-Локально, НЕ запушено: b9f6af3 (правки после приёмки 15.15.3) и все коммиты 15.15.4 (ниже). Версия ещё 15.15.3 — поднять при выпуске.
+Локально, НЕ запушено: b9f6af3 (правки после приёмки 15.15.3), все коммиты 15.15.4 (ниже) и коммит «Release 15.16.0» (versionName 15.16.0, VERSION_CODE 796; решение пользователя 2026-12-07: «версию можно поднять до 15.16.0»). Push и GitHub-релиз — отдельное «да».
+- Ветки: влитые локальные feat/mobile-library-search, feat/region-suggestions, fix/acceptance-15.15.0, fix/settings-equalizer-page удалены (2026-12-07). `origin/catalog` НЕ трогать и не вливать: отдельная история, её пишет бот `.github/workflows/catalog-mirror.yml` (зеркало каталога).
 
 ## Сборки
 - 5 APK: phone modern (Compose), legacy (Android 4.2+), **foss** (modern без Google Cast и Play services, versionCode ×10+1, имя `-foss`), TV, Automotive. applicationId у всех `io.github.solomag.libreradio`.
@@ -69,8 +70,8 @@
 - foss и modern намеренно с одним versionCode (7951): между изданиями можно переходить без «понижения версии».
 
 ## Ждёт решения пользователя
-- Push и выпуск 15.15.4 (поднять версию, 5 APK в релиз) — только по слову пользователя.
-- Удалить влитые ветки: локальные `feat/mobile-library-search`, `feat/region-suggestions`, `fix/acceptance-15.15.0`, `fix/settings-equalizer-page` и `origin/fix/settings-equalizer-page` (на origin — по слову).
+- Push и GitHub-релиз 15.16.0 (5 APK) — только по слову пользователя.
+- `git push origin --delete fix/settings-equalizer-page` — пользователь сказал «Удаляй», но авто-режим сессии запретил удаление на GitHub: выполнить самому пользователю (ветка полностью влита в master).
 
 ## Известное
 - Плейлист прошлой станции — ИСПРАВЛЕНО (2026-12-07, по слову пользователя): разбор плейлиста при ошибке ExoPlayer (`OpenRadioService.handleUnrecognizedInputFormatException`) брал `mActiveRS` (он меняется, только когда станция заиграла) → читался плейлист прошлой станции. Теперь адрес берётся у элемента, который упал (`PlaylistFallback`), и подставляется, только если этот элемент ещё текущий. Вторая половина: `replaceMediaItem` в остановленном плеере сдвигал позицию на другой элемент — после замены позиция возвращается. Заодно: пустой адрес от неудачной загрузки не подставляется; таймаут загрузки плейлиста больше не тихий; `OpenRadioPlayer.replaceMediaItems` обновляет свой `mPlaylist`. Палас: после T-direct нажат T-self (ASX) → играет T-self (`design-drafts/2026-12-07-playlist-fallback-own-station.png`). Ожидание ~50–60 с до разбора плейлиста тоже убрано: `StreamLoadErrorPolicy` не повторяет `UnrecognizedInputFormatException` (те же байты придут снова) — Палас: от нажатия до звука ~4 с (`…-playlist-fast-fallback.png`); сетевые обрывы и битые кадры по-прежнему повторяются.
